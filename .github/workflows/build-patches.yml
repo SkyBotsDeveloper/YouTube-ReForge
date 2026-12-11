@@ -5,7 +5,6 @@ on:
   push:
     branches: [main]
     paths:
-      - '.github/workflows/build-patches.yml'
       - 'FEATURE_MATRIX.md'
       - 'UPSTREAM_PINS.json'
       - 'SOURCE_NOTICES.md'
