@@ -24,7 +24,7 @@ CI applies `patches/revanced-plugin-local-patcher.patch` to add a local Maven re
 - Pin: commit `4d2ccc9d92a7571264ede97f02376c5040bb7894` on `master` (the commit selected for the immutable JitPack coordinate).
 - License: BSD 3-Clause, per the upstream `LICENSE` file; the corresponding source and notice are included in the generated archive.
 
-This pin replaces `master-SNAPSHOT`, a moving dependency whose presence coincided with different `.rvp` digests across two pre-pin builds. The first build using the immutable commit completed successfully in GitHub Actions; repeat-build byte identity remains unverified.
+This pin replaces `master-SNAPSHOT`, a moving dependency whose presence coincided with different `.rvp` digests across two pre-pin builds. The pinned build completed successfully, but another build from the same pinned source produced a different `.rvp` digest. The workflow records each artifact checksum; byte-for-byte reproducibility is not claimed.
 
 ## ReVanced CLI and Patcher
 
