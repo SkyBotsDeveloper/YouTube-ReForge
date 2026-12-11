@@ -18,17 +18,18 @@ Morphe, Anddea/RVX, LibreTube, and NewPipe were investigated. Morphe covers newe
 | Local workspace Git metadata | No writable `.git` directory; project updates are synchronized through the authorized connected GitHub API. |
 | Private GitHub repository | `SkyBotsDeveloper/YouTube-ReForge`, default branch `main`; repository remains private. |
 | Initial D: free space | 174.85 GB reported during the original inspection. |
-| Current D: free space | 171.18 GB; project-generated `.work` diagnostic files use about 3.63 GiB and are disposable. |
+| Current D: free space | 174.85 GB after removing the verified project-generated `.work` directory (3.63 GiB). |
+| Local project size | 0.15 MiB across 21 files after cleanup; no APK is present. |
 | Java | Temurin OpenJDK 17.0.20, reused. |
-| Gradle | Pinned 9.3.1 staged under ignored `.work`; SHA-256 verified. |
+| Gradle | Pinned 9.3.1 was staged under ignored `.work` for diagnosis, SHA-256 verified, then removed. |
 | Android SDK junction | `C:\Users\strad\AppData\Local\Android\Sdk` points to missing `D:\CDriveRelocated\AndroidSDK`. It was inspected and not modified. |
 | Gradle cache junction | `C:\Users\strad\.gradle\caches` points to missing `D:\CDriveRelocated\GradleCache`. It was inspected and not modified. |
-| Temporary SDK used for diagnosis | Android command-line tools, platform 34, Build Tools 34.0.0 and 36.0.0 under ignored `.work`; not installed into the broken junction. |
+| Temporary SDK used for diagnosis | Android command-line tools, platform 34, Build Tools 34.0.0 and 36.0.0 were staged under ignored `.work`, not installed into the broken junction, and removed after CI succeeded. |
 | Full SDK requirement | Not needed by the official CLI to patch an APK. Platform 34 and Build Tools 36 are required to compile the official patch bundle. The cloud script installs only those packages on an ephemeral runner. |
 | Local GitHub and GitLab DNS | Default sandbox `Resolve-DnsName` returned access denied for GitHub, API GitHub, and GitLab; local `git ls-remote` also could not resolve GitLab. Prior authorized elevated network diagnostics resolved public GitHub and GitLab independently, and GitLab `main`/`dev` heads matched the inspected commits. This is consistent with sandbox networking, not evidence of upstream shutdown. |
 | Broken Android SDK link | Target checked; missing target confirmed. Junction and unrelated files were left untouched. |
 
-The current local `.work` footprint is about 3.63 GiB. It is diagnostic-only and ignored by Git. The CI build is configured to avoid retaining a second SDK, Gradle cache, or upstream checkout on the PC.
+The 3.63 GiB `.work` footprint was removed after the cloud build. Local project files now use about 0.15 MiB, and D: free space returned to 174.85 GB. The CI build is configured to avoid retaining a second SDK, Gradle cache, or upstream checkout on the PC.
 
 ## Build implementation
 
