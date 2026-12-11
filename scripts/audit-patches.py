@@ -237,7 +237,7 @@ def main() -> None:
     if not root.is_dir():
         raise SystemExit(f"Patch root not found: {root}")
     rows: list[tuple[str, dict[str, str]]] = []
-    unnamed_rows: list[tuple[str, Path, int, str]] = []
+    unnamed_rows: list[tuple[str, str, int, str]] = []
     calls = 0
     unnamed = 0
     for group in ("youtube", "shared", "all"):
@@ -249,7 +249,7 @@ def main() -> None:
                 patch = parse_patch(source, match, Path(rel))
                 if patch is None:
                     unnamed += 1
-                    unnamed_rows.append((group, Path(rel), source.count("\n", 0, match.start()) + 1, match.group(1)))
+                    unnamed_rows.append((group, rel, source.count("\n", 0, match.start()) + 1, match.group(1)))
                     continue
                 patch["disposition"] = patch_disposition(group, patch["name"], patch["default"] == "upstream use=false")
                 rows.append((group, patch))
