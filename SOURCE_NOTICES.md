@@ -8,7 +8,7 @@ The selected patch source is the ReVanced-developer-designated temporary GitLab 
 - Pin: `015fe10a23ea5b919a3fda6e7da2c176517ae75d` (`main`, version 6.1.0)
 - License: GNU General Public License, version 3, as stated in the upstream README; the upstream `LICENSE` file is part of the source checkout.
 
-The patch sources are used without edits. CI applies `patches/revanced-patches-local-resolution.patch` only to build settings and adds the Gradle distribution SHA-256 pin. It includes the official Gradle plugin source using `includeBuild` instead of trying to download the same plugin from GitHub Packages. The patch content remains unchanged.
+The patch sources are used without edits. CI applies `patches/revanced-patches-local-resolution.patch` only to build settings: it pins the Gradle distribution SHA-256, resolves the official Gradle plugin from its pinned source checkout, and replaces the upstream moving `master-SNAPSHOT` protobuf plugin dependency with an immutable commit coordinate. The patch content remains unchanged.
 
 ## ReVanced Patches Gradle plugin
 
@@ -17,6 +17,14 @@ The patch sources are used without edits. CI applies `patches/revanced-patches-l
 - License: GNU General Public License, version 3; its upstream `LICENSE` file is part of the source checkout.
 
 CI applies `patches/revanced-plugin-local-patcher.patch` to add a local Maven repository for the checksum-verified Patcher classes contained in the official ReVanced CLI all-in-one JAR. This is a documented build-only modification; the exact patch and corresponding GPL source are included in the generated source archive.
+
+## ReVanced Protobuf Gradle plugin
+
+- Source: <https://github.com/ReVanced/protobuf-gradle-plugin>
+- Pin: commit `4d2ccc9d92a7571264ede97f02376c5040bb7894` on `master` (the commit selected for the immutable JitPack coordinate).
+- License: BSD 3-Clause, per the upstream `LICENSE` file; the corresponding source and notice are included in the generated archive.
+
+This pin replaces `master-SNAPSHOT`, which changed the `.rvp` digest between two successful builds with the same ReVanced source pins. A new build is required to validate the immutable dependency.
 
 ## ReVanced CLI and Patcher
 

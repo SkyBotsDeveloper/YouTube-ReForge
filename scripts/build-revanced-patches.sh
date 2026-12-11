@@ -10,6 +10,7 @@ PATCHES_COMMIT="015fe10a23ea5b919a3fda6e7da2c176517ae75d"
 PATCHES_VERSION="6.1.0"
 PATCH_PLUGIN_COMMIT="7bdf4324e1ad394cd33f8b77e1c166b5257bbbd5"
 PATCH_PLUGIN_VERSION="1.0.0-dev.10"
+PROTOBUF_PLUGIN_COMMIT="4d2ccc9d92a7571264ede97f02376c5040bb7894"
 CLI_VERSION="6.0.0"
 CLI_COMMIT="30faac46c75efc620c4f5f10f38bc0bbf1c18319"
 CLI_SHA256="c25549bc17d59d2eb94fa5f86e60e9b77a02772ca88f7050f8f1276f923a9958"
@@ -72,6 +73,7 @@ PATCHES_DIR="$WORK/official-revanced-patches"
 PLUGIN_DIR="$WORK/official-patches-gradle-plugin"
 clone_pinned "https://gitlab.com/revanced/revanced-patches.git" "$PATCHES_COMMIT" "$PATCHES_DIR"
 clone_pinned "https://github.com/ReVanced/revanced-patches-gradle-plugin.git" "$PATCH_PLUGIN_COMMIT" "$PLUGIN_DIR"
+clone_pinned "https://github.com/ReVanced/protobuf-gradle-plugin.git" "$PROTOBUF_PLUGIN_COMMIT" "$WORK/official-protobuf-gradle-plugin"
 
 git -C "$PATCHES_DIR" apply --check "$ROOT/patches/revanced-patches-local-resolution.patch"
 git -C "$PATCHES_DIR" apply "$ROOT/patches/revanced-patches-local-resolution.patch"
@@ -158,10 +160,10 @@ cp "$ROOT/patches/revanced-plugin-local-patcher.patch" "$OUT/"
 tar -C "$WORK" \
   --exclude='*/.git' --exclude='*/.gradle' --exclude='*/build' \
   -czf "$OUT/revanced-patches-corresponding-source.tar.gz" \
-  official-revanced-patches official-patches-gradle-plugin
+  official-revanced-patches official-patches-gradle-plugin official-protobuf-gradle-plugin
 
 sha256sum "$OUT/$RVP_NAME" "$OUT/revanced-patches-corresponding-source.tar.gz" > "$OUT/SHA256SUMS"
-python3 - "$OUT" "$RVP_NAME" "$PATCHES_COMMIT" "$PATCHES_VERSION" "$PATCH_PLUGIN_COMMIT" "$PATCH_PLUGIN_VERSION" "$CLI_COMMIT" "$CLI_VERSION" "$CLI_SHA256" "$GRADLE_VERSION" "$GRADLE_SHA256" "$ANDROID_PLATFORM" "$ANDROID_BUILD_TOOLS" <<'PY'
+python3 - "$OUT" "$RVP_NAME" "$PATCHES_COMMIT" "$PATCHES_VERSION" "$PATCH_PLUGIN_COMMIT" "$PATCH_PLUGIN_VERSION" "$CLI_COMMIT" "$CLI_VERSION" "$CLI_SHA256" "$GRADLE_VERSION" "$GRADLE_SHA256" "$ANDROID_PLATFORM" "$ANDROID_BUILD_TOOLS" "$PROTOBUF_PLUGIN_COMMIT" <<'PY'
 import hashlib, json, pathlib, sys
 out = pathlib.Path(sys.argv[1])
 artifact = out / sys.argv[2]
@@ -173,6 +175,7 @@ data = {
   "patch_gradle_plugin": {"url": "https://github.com/ReVanced/revanced-patches-gradle-plugin", "commit": sys.argv[5], "version": sys.argv[6], "local_maven_resolution_patch": True},
   "cli": {"url": "https://github.com/ReVanced/revanced-cli", "commit": sys.argv[7], "version": sys.argv[8], "jar_sha256": sys.argv[9]},
   "gradle": {"version": sys.argv[10], "distribution_sha256": sys.argv[11]},
+  "protobuf_gradle_plugin": {"url": "https://github.com/ReVanced/protobuf-gradle-plugin", "commit": sys.argv[14], "version_source": "commit-pinned JitPack coordinate", "license": "BSD 3-Clause"},
   "android_sdk": {"platform": sys.argv[12], "build_tools": sys.argv[13]},
   "verification": {"cli_bypass_used": False, "source_catalog_reconciled": True, "apk_built": False}
 }

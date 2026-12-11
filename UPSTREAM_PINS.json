@@ -30,6 +30,13 @@
     "commit": "7bdf4324e1ad394cd33f8b77e1c166b5257bbbd5",
     "license": "GNU GPL version 3 (per upstream README)"
   },
+  "protobuf_gradle_plugin": {
+    "url": "https://github.com/ReVanced/protobuf-gradle-plugin",
+    "commit": "4d2ccc9d92a7571264ede97f02376c5040bb7894",
+    "resolved_coordinate": "com.github.ReVanced:protobuf-gradle-plugin:4d2ccc9d92a7571264ede97f02376c5040bb7894",
+    "license": "BSD 3-Clause (per upstream LICENSE)",
+    "reason": "Replaces the upstream moving master-SNAPSHOT with an immutable commit coordinate."
+  },
   "revanced_cli": {
     "url": "https://github.com/ReVanced/revanced-cli",
     "tag": "v6.0.0",

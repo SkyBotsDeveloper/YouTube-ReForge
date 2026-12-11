@@ -24,3 +24,12 @@ diff --git a/gradle/wrapper/gradle-wrapper.properties b/gradle/wrapper/gradle-wr
  distributionUrl=https\://services.gradle.org/distributions/gradle-9.3.1-bin.zip
 +distributionSha256Sum=b266d5ff6b90eada6dc3b20cb090e3731302e553a27c5d3e4df1f0d76beaff06
  networkTimeout=10000
+
+diff --git a/gradle/libs.versions.toml b/gradle/libs.versions.toml
+--- a/gradle/libs.versions.toml
++++ b/gradle/libs.versions.toml
+@@ -13,3 +13,3 @@
+ # TODO: Adjust once https://github.com/google/protobuf-gradle-plugin/pull/797 is merged.
+-protobuf = "master-SNAPSHOT"
++protobuf = "4d2ccc9d92a7571264ede97f02376c5040bb7894"
+ protoc = "4.34.0"
