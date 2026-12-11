@@ -1,28 +1,39 @@
 # YouTube ReForge
 
-An intended personal Android build based on official ReVanced sources. This is an unofficial project and is not affiliated with Google or YouTube.
+YouTube ReForge is a personal, unofficial Android build project intended to preserve the familiar YouTube app while using compatible official ReVanced patches. It is not affiliated with Google, YouTube, or ReVanced.
 
 ## Current status
 
-**No application source, Android project, updater, release workflow, signing key, or APK has been produced.** The official ReVanced Patches repository currently returns GitHub HTTP 451 with a DMCA access block. That repository is the source needed to enumerate or apply YouTube patches. The local Android SDK path is configured but points to a missing directory, and the local GitHub CLI credentials are invalid. The private GitHub repository was initially empty; this status and requirements documentation has now been committed there.
+The official ReVanced Patches developers have designated their public GitLab repository as the temporary upstream while the GitHub project is unavailable. That source is reachable, licensed under GPL version 3, and technically compatible with ReVanced CLI 6.0.0 / Patcher 22. It supports YouTube only through **20.40.45**, so it cannot patch the current YouTube release.
 
-Because the patch catalog is unavailable, this repository does not claim feature completeness and does not substitute a mirror, fork, unofficial patch bundle, or prepatched APK. See [BUILD_REPORT.md](BUILD_REPORT.md) for the observed evidence and exact remaining actions.
+This project now has a source-derived catalog of 86 named patches, pinned provenance, a Linux GitHub Actions bundle-build workflow, and a weekly source-drift check. The Windows build stopped when the sandbox could not launch Google's verified `protoc` binary; the cloud workflow uses an Ubuntu runner for that native step.
+
+**No YouTube APK has been produced.** There is no verified original APK, trusted RVP signature plus build attestation, release signing identity, or updater implementation. The cloud build is configured to produce only the official patch bundle and corresponding GPL source archive. It will not distribute a modified YouTube APK. No CLI verification bypass is used.
 
 ## Project documents
 
-- [AGENTS.md](AGENTS.md): permanent safety, provenance, compatibility, and reporting rules.
-- [FEATURE_MATRIX.md](FEATURE_MATRIX.md): current catalog audit status and requested capabilities.
-- [COMPATIBILITY.md](COMPATIBILITY.md): verified and unverified Android/device support.
-- [SECURITY.md](SECURITY.md): release security design and current gaps.
-- [UPDATER.md](UPDATER.md): delivery and updater status.
-- [INSTALLATION.md](INSTALLATION.md): installation status and official GmsCore reference.
-- [BUILD_REPORT.md](BUILD_REPORT.md): environment inventory, upstream audit, and completion report.
+- [AGENTS.md](AGENTS.md): permanent project requirements.
+- [FEATURE_MATRIX.md](FEATURE_MATRIX.md): all named patch declarations, helpers, compatibility, dependencies, and profile exclusions from the selected source pin.
+- [UPSTREAM_AUDIT.md](UPSTREAM_AUDIT.md): upstream availability, provenance, legal and licensing notes, alternatives, and CLI compatibility.
+- [UPSTREAM_PINS.json](UPSTREAM_PINS.json): immutable source and build pins.
+- [SOURCE_NOTICES.md](SOURCE_NOTICES.md): licenses and documented build-only modifications.
+- [COMPATIBILITY.md](COMPATIBILITY.md): supported versions and unverified device behavior.
+- [SECURITY.md](SECURITY.md): signing, provenance, input, and updater security status.
+- [UPDATER.md](UPDATER.md): update design and current blockers.
+- [INSTALLATION.md](INSTALLATION.md): installation requirements and official GmsCore reference.
+- [BUILD_REPORT.md](BUILD_REPORT.md): environment, build, and artifact status.
 
-## Official sources checked
+## Workflows
 
-- [ReVanced](https://github.com/ReVanced)
+- **Build official patch source:** manually through GitHub Actions or when build inputs change. Artifacts are retained for three days and include the `.rvp`, source archive, checksums, catalog, and provenance record. The bundle is not considered trusted by the CLI until both an approved PGP signature and a GitHub build attestation can be verified.
+- **Check upstream drift:** weekly against the developer-designated GitLab `main` branch. It reports changes for review; it never executes or automatically promotes new upstream code.
+
+## Official references
+
+- [ReVanced repository status announcement](https://github.com/ReVanced/where-is-revanced-patches)
+- [Official temporary ReVanced Patches repository](https://gitlab.com/revanced/revanced-patches)
+- [GitHub DMCA notice](https://github.com/github/dmca/blob/master/2026/03/2026-03-12-morpheapp.md)
 - [ReVanced CLI](https://github.com/ReVanced/revanced-cli)
 - [ReVanced Patcher](https://github.com/ReVanced/revanced-patcher)
-- [ReVanced Patches](https://github.com/ReVanced/revanced-patches) — currently blocked by GitHub's DMCA access response; see the [linked notice](https://github.com/github/dmca/blob/master/2026/03/2026-03-12-morpheapp.md).
 - [ReVanced Manager](https://github.com/ReVanced/revanced-manager)
 - [ReVanced GmsCore](https://github.com/ReVanced/GmsCore)

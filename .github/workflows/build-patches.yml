@@ -1,0 +1,54 @@
+name: Build official ReVanced patch bundle
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/build-patches.yml'
+      - 'FEATURE_MATRIX.md'
+      - 'UPSTREAM_PINS.json'
+      - 'SOURCE_NOTICES.md'
+      - 'patches/**'
+      - 'scripts/audit-patches.py'
+      - 'scripts/build-revanced-patches.sh'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: revanced-patches-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build pinned official source
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - name: Check out ReForge build instructions
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Java 17
+        uses: actions/setup-java@77dd5b2ce225ea11469928ac317850245a74ae78 # v6.2.0
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Build bundle and source archive
+        shell: bash
+        run: |
+          export ANDROID_SDK_ROOT="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
+          export REFORGE_OUTPUT_DIR="$GITHUB_WORKSPACE/.work/output"
+          bash scripts/build-revanced-patches.sh
+          cat "$REFORGE_OUTPUT_DIR/build-provenance.json" >> "$GITHUB_STEP_SUMMARY"
+          echo >> "$GITHUB_STEP_SUMMARY"
+          echo 'This workflow does not sign or attest the RVP. The official CLI must continue to reject it until a separately approved signature or provenance attestation is available.' >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload short-lived audit artifacts
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: revanced-patches-${{ github.run_id }}
+          path: .work/output/
+          if-no-files-found: error
+          retention-days: 3

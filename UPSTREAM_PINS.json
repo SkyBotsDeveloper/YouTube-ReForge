@@ -1,0 +1,61 @@
+{
+  "checked_on": "2026-12-11",
+  "selected_source": "official-developer-designated GitLab source",
+  "revanced_patches": {
+    "url": "https://gitlab.com/revanced/revanced-patches",
+    "project_id": 80488462,
+    "branch": "main",
+    "commit": "015fe10a23ea5b919a3fda6e7da2c176517ae75d",
+    "commit_date": "2026-05-31T19:35:10Z",
+    "version": "6.1.0",
+    "license": "GNU GPL version 3 (per upstream README)",
+    "supported_youtube_max": "20.40.45",
+    "named_patch_declarations": {
+      "youtube": 51,
+      "shared": 11,
+      "universal": 24,
+      "total": 86
+    }
+  },
+  "revanced_patches_dev_observation": {
+    "branch": "dev",
+    "commit": "5590017e457db37e5eddd69c8f8efc465da87155",
+    "commit_date": "2026-11-03T16:33:30Z",
+    "version": "6.1.1-dev.4",
+    "status": "prerelease; highest declared YouTube support remains 20.40.45"
+  },
+  "patches_gradle_plugin": {
+    "url": "https://github.com/ReVanced/revanced-patches-gradle-plugin",
+    "tag": "v1.0.0-dev.10",
+    "commit": "7bdf4324e1ad394cd33f8b77e1c166b5257bbbd5",
+    "license": "GNU GPL version 3 (per upstream README)"
+  },
+  "revanced_cli": {
+    "url": "https://github.com/ReVanced/revanced-cli",
+    "tag": "v6.0.0",
+    "commit": "30faac46c75efc620c4f5f10f38bc0bbf1c18319",
+    "asset": "revanced-cli-6.0.0-all.jar",
+    "asset_sha256": "c25549bc17d59d2eb94fa5f86e60e9b77a02772ca88f7050f8f1276f923a9958",
+    "release_immutable": true
+  },
+  "revanced_patcher": {
+    "version": "22.0.0",
+    "commit": "2b892baf87c49de1de1720ab7440c636fab19854",
+    "resolution": "build-only local Maven shim points to the checksum-verified official CLI all-in-one JAR containing Patcher 22"
+  },
+  "gradle": {
+    "version": "9.3.1",
+    "distribution_sha256": "b266d5ff6b90eada6dc3b20cb090e3731302e553a27c5d3e4df1f0d76beaff06"
+  },
+  "android_sdk_for_patch_bundle_build": {
+    "platform": 34,
+    "build_tools": "36.0.0",
+    "note": "Required by the Android Gradle Plugin for compiling the patch bundle. The official CLI patch operation itself does not need a complete Android SDK."
+  },
+  "legal_and_distribution": {
+    "source_status": "ReVanced developer announcement designates the GitLab project as its temporary official repository while GitHub access is unavailable.",
+    "dmca_notice": "https://github.com/github/dmca/blob/master/2026/03/2026-03-12-morpheapp.md",
+    "legal_assessment": "The notice contains allegations, not a court judgment. ReVanced states it submitted a counter-notification. This project preserves that distinction and builds only the explicitly developer-designated source.",
+    "binary_policy": "Do not upload or publicly redistribute modified YouTube APKs. Do not bypass CLI signatures or provenance checks."
+  }
+}

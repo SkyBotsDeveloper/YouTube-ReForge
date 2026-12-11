@@ -1,0 +1,14 @@
+diff --git a/src/main/kotlin/app/revanced/patches/gradle/SettingsPlugin.kt b/src/main/kotlin/app/revanced/patches/gradle/SettingsPlugin.kt
+--- a/src/main/kotlin/app/revanced/patches/gradle/SettingsPlugin.kt
++++ b/src/main/kotlin/app/revanced/patches/gradle/SettingsPlugin.kt
+@@ -38,6 +38,10 @@ abstract class SettingsPlugin @Inject constructor(
+     private fun Settings.configureDependencies() {
+         @Suppress("UnstableApiUsage")
+         dependencyResolutionManagement.repositories.apply {
++            maven { repository ->
++                repository.name = "localVerifiedPatcher"
++                repository.url = URI(System.getProperty("revanced.localMaven"))
++            }
+             mavenCentral()
+             google()
+             maven { repository ->

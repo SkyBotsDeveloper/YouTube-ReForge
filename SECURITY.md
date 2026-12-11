@@ -2,18 +2,20 @@
 
 ## Current state
 
-- There is no ReForge application, release signing identity, CI secret configuration, updater metadata key, or APK.
-- No production secret or signing key was generated or committed.
-- The updater has not been implemented; there is no cryptographic update verification to claim.
-- The current official ReVanced Patches catalog could not be fetched because GitHub blocks that repository with HTTP 451 / DMCA.
+- The selected official Patches source is available at the developer-designated GitLab project and is pinned in `UPSTREAM_PINS.json`.
+- The CI job builds patch source without signing secrets and does not run a YouTube APK through the CLI.
+- The ReVanced CLI requires a valid PGP signature plus a valid build attestation/repository identity for each RVP. The project has not yet configured either trust artifact for its locally built bundle.
+- No production APK signing key, update-metadata key, GitHub secret, or APK exists. No key was generated or committed.
+- The CLI verification bypass option is prohibited by project policy and is not used.
 
 ## Required release controls
 
-1. Validate an authorized, genuine, unmodified YouTube input APK: package name, publisher certificate, integrity hash, and source provenance.
-2. Pin and record official source release tags, commit IDs, dependency versions, and artifact hashes. Review source changes before exposing signing credentials to CI.
-3. Keep a persistent project signing key out of Git, build logs, application resources, and untrusted build jobs. Back it up offline and configure CI secrets only after the key and backup are verified.
-4. Sign production APKs with that stable key. Verify package, version, manifest, ABIs, and certificate on the final artifact.
-5. Sign update metadata with a separate offline-controlled key. The client must reject altered metadata, wrong package/certificate, incompatible builds, and downgrades before invoking Android's package installer.
-6. Use least-privilege workflow permissions, immutable action revisions, bounded release retention, and private delivery. Never embed a GitHub PAT or private repo credential in an APK.
+1. Accept only a genuine, unmodified YouTube APK acquired through an authorized route. Verify the expected package, Google publisher certificate, hash, manifest, and architectures before patching.
+2. Review pinned upstream source changes before building. Preserve exact source commits, licensing, build patches, checksums, and build logs.
+3. Configure a persistent PGP key for project-built RVPs, verify its public-key fingerprint out of band, and configure a GitHub Sigstore attestation if the private repository's plan supports it. The official CLI must verify both. Do not place signing secrets in the upstream compilation job.
+4. Keep the Android APK signing key and offline backup outside Git and outside the app. Use a separate release job that consumes only a previously reviewed build artifact and exposes no signing key to the upstream Gradle build.
+5. Sign APK releases with the same stable project key, then verify package, version, manifest, ABI, and APK certificate.
+6. Sign updater metadata with a separate offline-controlled key. The client must verify metadata, APK hash, package, certificate, version/anti-downgrade, Android SDK, and architecture before handing a file to Android's package installer.
+7. Restrict workflow permissions; actions are pinned to immutable revisions. Keep build artifacts private and short-lived. Never embed GitHub credentials in an APK.
 
-These are requirements, not completed controls. Until implemented and validated, no output should be installed or described as a secure release.
+These controls are not completed. A checksum from the workflow is an integrity hint, not a publisher signature. Until the independent trust requirements are configured and verified, no locally built RVP or APK is suitable for patching or installation.

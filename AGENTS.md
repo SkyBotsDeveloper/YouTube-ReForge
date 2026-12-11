@@ -10,10 +10,12 @@
 
 ## Upstream and feature coverage
 
-- Base patching only on official ReVanced sources and documentation. Verify the current repository, release, patch catalog, compatibility constraints, and build instructions before each upstream update.
-- Stop when an official source is unavailable because of a takedown, access restriction, or unverifiable provenance. Do not use mirrors, forks, repackaged bundles, unofficial prepatched APKs, or other workarounds to recreate the unavailable patch source.
-- Inspect the complete current official patch catalog. Record each relevant patch and its status, compatibility, dependencies, conflicts, and exclusion reason in `FEATURE_MATRIX.md`. Never present an unenumerated catalog as complete.
+- Base patching only on official ReVanced sources and documentation. Verify the current repository, release, patch catalog, compatibility constraints, license, source authenticity, and build instructions before each upstream update.
+- Treat an official developer-designated alternate hosting location as an official source only after verifying that designation, its availability, provenance, license, and legal status. Do not use third-party mirrors, forks, or repackaged bundles to work around restrictions.
+- A GitHub-specific takedown does not by itself establish that the upstream project has ended. Record the notice and any counter-notice as allegations and responses, not as a court ruling.
+- Inspect the complete current official patch catalog. Record every named YouTube, shared, and universal patch, relevant unnamed helpers, compatibility, direct dependencies, known conflicts, and every exclusion reason in `FEATURE_MATRIX.md`. Never present an unenumerated catalog as complete.
 - Include stable compatible features only. Do not silently drop a patch or enable experimental, deprecated, unsafe, or incompatible patches.
+- Never use CLI signature/provenance bypass flags. If a locally built bundle lacks an accepted signature or attestation, leave it untrusted until a valid trust root is configured.
 - Use a genuine unmodified YouTube APK from an authorized source and verify package, publisher signature, and integrity before patching.
 
 ## Android compatibility and identity

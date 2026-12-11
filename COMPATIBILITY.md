@@ -1,20 +1,27 @@
 # Compatibility
 
-## Verified status
+## Verified upstream limits
 
-No ReForge APK has been built, so this project has **no verified device, Android-version, or ABI support**. Android 9 / API 28 and newer is the requested target, not a validated claim.
+The selected official ReVanced Patches stable source is `6.1.0` at commit `015fe10a23ea5b919a3fda6e7da2c176517ae75d`. It declares YouTube package `com.google.android.youtube` support through version `20.40.45`. The current newer YouTube app is outside that declared support range. The `dev` branch observed for this audit is prerelease and has the same maximum.
 
-| Area | Current status |
+The patches source bundle compiles with the official CLI 6.0.0 / Patcher 22 toolchain. That compatibility is source/tool compatibility; it does not prove that every patch applies to every YouTube APK. The CLI checks the original APK's package, version, and patch fingerprints and must be allowed to reject mismatches.
+
+## Android and device support
+
+No ReForge APK has been built. Android 9 / API 28 and newer remain requested targets, not verified support claims.
+
+| Area | Status |
 | --- | --- |
-| Android 9 / API 28 | Requested; unverified |
-| Newer Android releases | Requested; unverified |
-| ARM64 | Unverified; no APK produced |
-| ARM32 | Unverified; depends on genuine source APK and upstream native binaries |
-| x86 / x86_64 or other ABIs | Unverified; no evidence these would be supported |
-| Phones and tablets | Unverified |
-| Manufacturers listed in the project brief | Unverified; no device testing |
-| Google account functionality | Unverified; no patched APK or GmsCore integration built |
+| Android 9 / API 28 | Unverified. Patch-bundle DEX generation uses min API 27, but this does not establish the patched app's own minimum SDK. |
+| Newer Android releases | Unverified; depends on the official input APK and patch extension behavior. |
+| ARM64 | Unverified; inherited from the original APK only if its native libraries and output are preserved. |
+| ARM32, x86, x86_64 | Unverified; no source APK or output exists to inspect. |
+| Phones/tablets/manufacturers | Unverified. Form-factor patches exist but do not prove device behavior. |
+| Google account | The catalog includes GmsCore support. Login, notifications, account switching, history, and Google-service compatibility are untested. |
+| Universal device compatibility | Not claimed. Package version, Android APIs, device services, architecture, and vendor background restrictions vary. |
 
-Compatibility must be derived from the original APK's manifest and native libraries, the exact patch catalog's supported package/version declarations, and the built APK. The declared `minSdkVersion` alone cannot establish compatibility. Each release must record package ID, version code, minimum SDK, ABIs, and signing certificate.
+Once an authorized original APK and trusted patch bundle are available, compatibility must be derived from the APK's manifest and native libraries, the official CLI's patch match report, the patched manifest, and the output artifact. A low `minSdkVersion` or one successful build cannot establish universal support.
 
-Manufacturer background limits, Android installer confirmation, missing Google services, and Android-version-specific APIs may affect behavior. No claim is made for these until tested.
+## Update channels
+
+The current stable upstream pin supports older YouTube versions only. The weekly workflow reports changes to official GitLab `main`; it does not automatically adopt new commits. A future update selector must choose only a verified compatible build for the device and must not silently download or redistribute a proprietary source APK.

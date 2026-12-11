@@ -1,22 +1,44 @@
-# Upstream source audit
+# Upstream availability, provenance, and alternatives
 
-Checked on 2026-12-11 through the connected GitHub API. These are observations for provenance and planning; no binary was downloaded or executed.
+**Checked:** 2026-12-11. Source and build pins are recorded in [UPSTREAM_PINS.json](UPSTREAM_PINS.json).
 
-| Component | Observed source status | Observed version / identifier | Use in this project |
-| --- | --- | --- | --- |
-| ReVanced Patches | Official repository and release API return HTTP 451, GitHub block reason `dmca` | Version, commit, catalog, and asset digests unavailable | Blocked. Do not fetch from mirrors or forks. |
-| ReVanced CLI | Official repository and latest release accessible | `v6.0.0`, published 2026-03-14; asset `revanced-cli-6.0.0-all.jar`; SHA-256 `c25549bc17d59d2eb94fa5f86e60e9b77a02772ca88f7050f8f1276f923a9958`; release metadata marks it immutable | Not acquired or run; CLI alone has no patch bundle. |
-| ReVanced Patcher | Official repository accessible | Repository `ReVanced/revanced-patcher`; no release pin selected | Not acquired; cannot replace the blocked patch catalog. |
-| ReVanced Manager | Official repository and latest release accessible | `v2.6.0`, published 2026-04-26; manager APK asset SHA-256 `cba4c461553ea74eb25a7b2e1842419c7f4f40adc619b10d518c114204b7e846` | Not acquired or run; is an upstream manager, not a ReForge build. |
-| ReVanced GmsCore | Official repository and latest release accessible | `v0.3.13.2.250932`, published 2026-02-16; default signed APK asset SHA-256 `62119f040d629a9cd3225f280649a464936730c6466cafb5b9dd5ded14269a65` | Not acquired or run; not enough without the required compatible patch configuration. |
-| Original YouTube APK | No artifact supplied or acquired | Package, version, source URL, publisher certificate, hash, and ABI not established | Blocked; no APK may be patched until each is verified. |
+## Official ReVanced source
 
-Official endpoints used:
+The official [ReVanced status repository](https://github.com/ReVanced/where-is-revanced-patches) says a third party submitted a DMCA notice, ReVanced submitted a counter-notification, and the developers designated [gitlab.com/revanced/revanced-patches](https://gitlab.com/revanced/revanced-patches) as the temporary official repository. The GitLab project itself links back to that status announcement and describes itself as temporary until the GitHub repository returns. This independently verifies the user-supplied GitLab location as developer-designated upstream rather than an unofficial mirror.
 
-- `https://api.github.com/repos/ReVanced/revanced-patches/releases/latest`
-- `https://api.github.com/repos/ReVanced/revanced-cli/releases/latest`
-- `https://api.github.com/repos/ReVanced/revanced-patcher`
-- `https://api.github.com/repos/ReVanced/revanced-manager/releases/latest`
-- `https://api.github.com/repos/ReVanced/GmsCore/releases/latest`
+The GitLab project was publicly reachable by its web page, GitLab API, and `git ls-remote`; project ID `80488462`. The stable `main` commit is `015fe10a23ea5b919a3fda6e7da2c176517ae75d`, dated 2026-05-31, version `6.1.0`, licensed under GNU GPL version 3 as stated in the upstream README. Its current stable source supports YouTube up to `20.40.45`. The active `dev` branch pin observed during the audit is `5590017e457db37e5eddd69c8f8efc465da87155`, version `6.1.1-dev.4`, dated 2026-11-03; it is a prerelease and still has the same highest YouTube target. The project therefore stays on stable `main`; changing to `dev` does not solve current YouTube compatibility.
 
-The local terminal could not resolve `api.github.com`, so release metadata was read with the connected GitHub integration. Do not treat GitHub's reported asset digest as an independent publisher signature; it is a content digest supplied in GitHub release metadata.
+The source inventory contains 51 named YouTube patches, 11 named shared patches, and 24 named universal patches (86 total), plus 27 unnamed internal patch constructions. `FEATURE_MATRIX.md` records every named registration, source path, visible compatibility list, direct dependencies, upstream-disabled defaults, profile decisions, and helper locations. The parser does not execute Kotlin or replace a built CLI catalog listing. The inventory becomes build-verified only if CI succeeds and its `.rvp` is trusted and listed through the official CLI.
+
+## DMCA and legal-status treatment
+
+The [GitHub notice](https://github.com/github/dmca/blob/master/2026/03/2026-03-12-morpheapp.md) records the complainant's allegations, including an allegation about attribution for Morphe-authored changes in a particular branch/PR. ReVanced's status announcement records its counter-notification and its view that the complaint lacks legal merit. Those are positions by the parties; this audit found no court ruling establishing the allegation as true or false. The project uses only the repository developers have expressly identified as their temporary official source, preserves the GPL notice and source pins, and does not treat a GitHub-only access block as proof that upstream development ended. No legal opinion is given.
+
+## Official CLI compatibility and verification
+
+The immutable official [ReVanced CLI `v6.0.0`](https://github.com/ReVanced/revanced-cli/releases/tag/v6.0.0) release uses Patcher 22. The selected stable Patches source declares Patcher API 22.0.0 and produces the official `.rvp` bundle format, so the source/tool versions are technically compatible. The CLI JAR pin and SHA-256 are in [UPSTREAM_PINS.json](UPSTREAM_PINS.json).
+
+The official CLI requires **both** a PGP signature/public key ring and a build-provenance attestation/repository identity for each RVP. An unsigned artifact cannot be listed or applied with the official CLI unless the explicit `--bypass-verification` flag is used. ReForge will not use that flag. The current build workflow can compile the source but cannot yet produce an accepted RVP signature/attestation without an authorized stable signing trust root and supported GitHub private-repository attestations. No official signed RVP release artifact was available from the inspected GitLab pipelines.
+
+## Alternatives investigated
+
+| Project | Authenticity, licensing, maintenance | Features and YouTube experience | CLI/account/Android fit | Decision |
+| --- | --- | --- | --- | --- |
+| **Official ReVanced on GitLab** | Developer-designated official temporary source; GNU GPL version 3; stable pin is reproducible. | Full source patch catalog and native YouTube UI; currently capped at 20.40.45. | Official CLI/Patcher compatible. GmsCore support is in source. Android/device runtime remains unverified. | Primary source, as requested. It is usable for supported older YouTube APKs, but not suitable for the current YouTube release. |
+| **Morphe** | Official [Morphe patches](https://github.com/MorpheApp/morphe-patches) and [Manager](https://github.com/MorpheApp/morphe-manager) repositories; GPLv3 plus a project NOTICE requiring notice retention and distinct branding. Patches `v2.5.0` was released Dec 4; Manager `v2.11.0` on Dec 11. | README lists 133 YouTube patches; `21.35.448` is the newest unmarked target in its compatibility row and `21.47.483` is marked experimental. It patches the original YouTube app. Manager supports non-root and on-device patching, per-ABI embedded JVMs/architecture filtering, and background patch-source update notifications. | Morphe `.mpp` / Manager format, not official ReVanced `.rvp` + CLI verification. Manager minSdk is 26 (Android 8), so API 28 is within its declared minimum. GmsCore support is present; actual account behavior still requires device testing. | Best alternate for newer YouTube while preserving the app UI; not adopted because it changes the trusted patcher/updates and has additional notice and branding terms. |
+| **RVX by Anddea** | [Anddea repository](https://github.com/anddea/revanced-patches) is a third-party GPLv3 ReVanced Extended fork. Latest observed release `v5.0.0-dev.2` is a prerelease dated Dec 7. | README lists YouTube 21.13.164 through 20.05.46 and broad client-preserving patches. | Uses ReSeam/`.reseam`, not official CLI; APK package and login behavior require direct validation. | Not selected; older target than Morphe and a different patcher chain. |
+| **LibreTube** | [LibreTube](https://github.com/Libre-tube/LibreTube), GPL-licensed independent Android client; latest observed release `v32.1` was Aug 20. | Separate interface/playback implementation, not ReVanced patches or original YouTube UI. | Declares minSdk 26 (Android 8), but no ordinary Google account sign-in. No ReVanced CLI compatibility. | Not selected; fails original-client/account requirements. |
+| **NewPipe** | [NewPipe](https://github.com/TeamNewPipe/NewPipe), GPL-licensed independent Android client; latest observed release `v0.29.3` was Nov 10. | Lightweight alternative frontend, not the original YouTube experience or ReVanced patches. | No Google account login; no official ReVanced CLI compatibility. | Not selected; fails original-client/account requirements. |
+
+None of the alternatives establishes universal manufacturer/ABI support from its source page alone; all need actual APK manifest and device checks. Morphe is the closest fit for current YouTube while preserving the original app UI, and its on-device patching avoids a full desktop Android toolchain. Its update feature is a patch-source update notification in the Manager, not a ReForge in-app updater. The official GitLab source remains the project pin; a move to Morphe would require changing patch bundle format, source, NOTICE handling, and update trust chain.
+
+## Environment blockers
+
+- Public GitHub DNS failed in the sandboxed terminal; GitLab resolution and repository access worked independently. With network escalation, GitHub endpoints also resolved. The failure is consistent with the execution environment's network policy rather than proof of a GitHub service outage.
+- The Android SDK junction at `C:\Users\strad\AppData\Local\Android\Sdk` targets missing `D:\CDriveRelocated\AndroidSDK`; the Gradle cache junction is also broken. Neither junction was changed.
+- A complete SDK is not needed to patch an APK with a trusted official CLI RVP. SDK platform 34 and Build Tools 36.0.0 are needed only to compile this patches bundle with the pinned Android Gradle Plugin. Those small required components were staged under ignored `.work` for diagnosis; cloud CI installs them on an ephemeral runner.
+- Local Windows Gradle reached the official protobuf generation step, but sandbox process creation of the checksum-verified `protoc-4.34.0` executable failed with Windows error 623. The error was not addressed by weakening endpoint/security policy; the project build is moved to Linux CI.
+
+## Source-use conditions
+
+The temporary GitLab source is developer-designated and available under its included GPLv3 license. The build workflow pins its exact commit, includes the official patch Gradle plugin pinned by immutable commit, and archives corresponding source and the small build-only local-resolution changes. No source from third-party mirrors is used. The complaint/counter-notification record is preserved above; before any public release or source change, recheck the official announcement, repository license, and legal status.

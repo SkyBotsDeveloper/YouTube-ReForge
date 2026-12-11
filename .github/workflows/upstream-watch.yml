@@ -1,0 +1,25 @@
+name: Check official ReVanced upstream
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '41 5 * * 1'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: revanced-upstream-watch
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: Report upstream drift
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Check out pinned project metadata
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Compare official GitLab stable branch
+        run: bash scripts/check-upstream-drift.sh
