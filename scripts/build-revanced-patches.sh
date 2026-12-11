@@ -75,8 +75,8 @@ clone_pinned "https://github.com/ReVanced/revanced-patches-gradle-plugin.git" "$
 
 git -C "$PATCHES_DIR" apply --check "$ROOT/patches/revanced-patches-local-resolution.patch"
 git -C "$PATCHES_DIR" apply "$ROOT/patches/revanced-patches-local-resolution.patch"
-git -C "$PLUGIN_DIR" apply --check "$ROOT/patches/revanced-plugin-local-patcher.patch"
-git -C "$PLUGIN_DIR" apply "$ROOT/patches/revanced-plugin-local-patcher.patch"
+git -C "$PLUGIN_DIR" apply --ignore-whitespace --check "$ROOT/patches/revanced-plugin-local-patcher.patch"
+git -C "$PLUGIN_DIR" apply --ignore-whitespace "$ROOT/patches/revanced-plugin-local-patcher.patch"
 
 CLI_JAR="$WORK/revanced-cli-$CLI_VERSION-all.jar"
 curl --fail --location --silent --show-error \
