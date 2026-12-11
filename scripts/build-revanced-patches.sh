@@ -111,8 +111,19 @@ python3 "$ROOT/scripts/audit-patches.py" \
   --commit "$PATCHES_COMMIT" \
   --patch-version "$PATCHES_VERSION" \
   --cli-version "$CLI_VERSION"
-if ! cmp --silent "$ROOT/FEATURE_MATRIX.md" "$GENERATED_MATRIX"; then
-  diff -u "$ROOT/FEATURE_MATRIX.md" "$GENERATED_MATRIX" || true
+if ! python3 - "$ROOT/FEATURE_MATRIX.md" "$GENERATED_MATRIX" <<'PY'
+import pathlib, sys
+committed = pathlib.Path(sys.argv[1]).read_text(encoding="utf-8").replace("\r\n", "\n")
+generated = pathlib.Path(sys.argv[2]).read_text(encoding="utf-8").replace("\r\n", "\n")
+if committed != generated:
+    import difflib
+    sys.stderr.writelines(difflib.unified_diff(
+        committed.splitlines(keepends=True), generated.splitlines(keepends=True),
+        fromfile=sys.argv[1], tofile=sys.argv[2]
+    ))
+    raise SystemExit(1)
+PY
+then
   echo "The committed feature matrix does not match the pinned source inventory." >&2
   exit 1
 fi
