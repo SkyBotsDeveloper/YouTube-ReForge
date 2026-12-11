@@ -7,7 +7,7 @@ diff --git a/src/main/kotlin/app/revanced/patches/gradle/SettingsPlugin.kt b/src
          dependencyResolutionManagement.repositories.apply {
 +            maven { repository ->
 +                repository.name = "localVerifiedPatcher"
-+                repository.url = URI(System.getProperty("revanced.localMaven"))
++                repository.url = URI(providers.gradleProperty("revanced.localMaven").get())
 +            }
              mavenCentral()
              google()

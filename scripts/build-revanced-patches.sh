@@ -136,7 +136,7 @@ chmod +x "$PATCHES_DIR/gradlew"
 (
   cd "$PATCHES_DIR"
   ./gradlew --no-daemon --stacktrace \
-    -Drevanced.localMaven="$LOCAL_MAVEN" \
+    -Prevanced.localMaven="$LOCAL_MAVEN" \
     :patches:buildAndroid
 )
 
