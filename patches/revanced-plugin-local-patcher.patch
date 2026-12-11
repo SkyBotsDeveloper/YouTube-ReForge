@@ -7,7 +7,7 @@ diff --git a/src/main/kotlin/app/revanced/patches/gradle/SettingsPlugin.kt b/src
          dependencyResolutionManagement.repositories.apply {
 +            maven { repository ->
 +                repository.name = "localVerifiedPatcher"
-+                repository.url = URI(System.getenv("REFORGE_LOCAL_MAVEN") ?: error("REFORGE_LOCAL_MAVEN is not set"))
++                repository.url = java.io.File(System.getenv("REFORGE_LOCAL_MAVEN") ?: error("REFORGE_LOCAL_MAVEN is not set")).toURI()
 +            }
              mavenCentral()
              google()
