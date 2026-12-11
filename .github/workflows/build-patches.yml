@@ -21,10 +21,45 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  preserve_previous:
+    # One-time archival of the successful run 48801169825 before its 3-day expiry.
+    # This copies the exact original archive bytes and verifies the API digest.
+    if: ${{ github.run_number == 13 }}
+    name: Preserve prior successful source build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+    steps:
+      - name: Download and verify original artifact archive
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EXPECTED_SHA256: bef12513de17367616bfaa3667f7d6a916880a2c94279d50dcc3b812d5b9f4fb
+          ARTIFACT_ID: '16530711134'
+        run: |
+          set -Eeuo pipefail
+          archive="$RUNNER_TEMP/revanced-patches-48801169825-original.zip"
+          curl --fail --location --silent --show-error \
+            --header "Authorization: Bearer $GH_TOKEN" \
+            --header 'Accept: application/vnd.github+json' \
+            --output "$archive" \
+            "$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/artifacts/$ARTIFACT_ID/zip"
+          printf '%s  %s\n' "$EXPECTED_SHA256" "$archive" | sha256sum --check
+      - name: Store exact original archive for 90 days
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: revanced-patches-original-run-48801169825
+          path: ${{ runner.temp }}/revanced-patches-48801169825-original.zip
+          if-no-files-found: error
+          retention-days: 90
+
   build:
     name: Build pinned official source
     runs-on: ubuntu-24.04
     timeout-minutes: 60
+    permissions:
+      contents: read
     steps:
       - name: Check out ReForge build instructions
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -43,12 +78,124 @@ jobs:
           bash scripts/build-revanced-patches.sh
           cat "$REFORGE_OUTPUT_DIR/build-provenance.json" >> "$GITHUB_STEP_SUMMARY"
           echo >> "$GITHUB_STEP_SUMMARY"
-          echo 'This workflow does not sign or attest the RVP. The official CLI must continue to reject it until a separately approved signature or provenance attestation is available.' >> "$GITHUB_STEP_SUMMARY"
+          echo 'The build output is not trusted until the signing job completes and the official CLI verifies the PGP signature and Sigstore identity.' >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Upload short-lived audit artifacts
+      - name: Upload unsigned source-build audit artifact
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: revanced-patches-${{ github.run_id }}
+          name: revanced-patches-${{ github.run_id }}-unsigned-audit
           path: .work/output/
           if-no-files-found: error
-          retention-days: 3
+          retention-days: 90
+
+  sign_and_verify:
+    name: Sign and verify patch bundle
+    needs: build
+    if: ${{ github.ref == 'refs/heads/main' && vars.REFORGE_RVP_SIGNING_FINGERPRINT != '' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      actions: read
+      contents: read
+      id-token: write
+    steps:
+      - name: Download unsigned source-build artifact
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: revanced-patches-${{ github.run_id }}-unsigned-audit
+          path: .work/output
+
+      - name: Set up Java 17
+        uses: actions/setup-java@77dd5b2ce225ea11469928ac317850245a74ae78 # v6.2.0
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Create detached PGP signature and export public trust key
+        shell: bash
+        env:
+          REFORGE_RVP_PGP_PRIVATE_KEY: ${{ secrets.REFORGE_RVP_PGP_PRIVATE_KEY }}
+          REFORGE_RVP_PGP_PASSPHRASE: ${{ secrets.REFORGE_RVP_PGP_PASSPHRASE }}
+          EXPECTED_FINGERPRINT: ${{ vars.REFORGE_RVP_SIGNING_FINGERPRINT }}
+        run: |
+          set -Eeuo pipefail
+          : "${REFORGE_RVP_PGP_PRIVATE_KEY:?Configure the protected repository secret REFORGE_RVP_PGP_PRIVATE_KEY}"
+          : "${REFORGE_RVP_PGP_PASSPHRASE:?Configure the protected repository secret REFORGE_RVP_PGP_PASSPHRASE}"
+          expected="$(printf '%s' "$EXPECTED_FINGERPRINT" | tr '[:lower:]' '[:upper:]')"
+          [[ "$expected" =~ ^[0-9A-F]{40,64}$ ]] || { echo 'Configured PGP fingerprint is not valid hex.' >&2; exit 1; }
+          gpg_home="$RUNNER_TEMP/reforge-gpg-home"
+          mkdir -m 700 "$gpg_home"
+          export GNUPGHOME="$gpg_home"
+          printf '%s' "$REFORGE_RVP_PGP_PRIVATE_KEY" > "$RUNNER_TEMP/reforge-private-key.asc"
+          printf '%s' "$REFORGE_RVP_PGP_PASSPHRASE" > "$RUNNER_TEMP/reforge-key-passphrase"
+          chmod 600 "$RUNNER_TEMP/reforge-private-key.asc" "$RUNNER_TEMP/reforge-key-passphrase"
+          gpg --batch --import "$RUNNER_TEMP/reforge-private-key.asc" >/dev/null 2>&1
+          actual="$(gpg --batch --with-colons --fingerprint | awk -F: '$1 == "fpr" { print toupper($10); exit }')"
+          [[ "$actual" == "$expected" ]] || { echo 'Imported PGP key does not match the pinned fingerprint.' >&2; exit 1; }
+          rvp="$GITHUB_WORKSPACE/.work/output/revanced-patches-6.1.0.rvp"
+          gpg --batch --pinentry-mode loopback --passphrase-file "$RUNNER_TEMP/reforge-key-passphrase" \
+            --local-user "$actual" --armor --detach-sign --output "$rvp.asc" "$rvp"
+          gpg --batch --verify "$rvp.asc" "$rvp"
+          gpg --batch --export "$actual" > "$GITHUB_WORKSPACE/.work/output/revanced-patches-public-key.gpg"
+          rm -f "$RUNNER_TEMP/reforge-private-key.asc" "$RUNNER_TEMP/reforge-key-passphrase"
+          rm -rf -- "$gpg_home"
+
+      - name: Create and verify GitHub OIDC Sigstore bundle
+        uses: sigstore/gh-action-sigstore-python@790bc6befb9d733738f18d8f895854b453640ec9 # v3.5.0
+        with:
+          inputs: .work/output/revanced-patches-6.1.0.rvp
+          verify: true
+          verify-cert-identity: https://github.com/SkyBotsDeveloper/YouTube-ReForge/.github/workflows/build-patches.yml@refs/heads/main
+          verify-oidc-issuer: https://token.actions.githubusercontent.com
+
+      - name: Verify signature and provenance with official ReVanced CLI
+        shell: bash
+        env:
+          CLI_SHA256: c25549bc17d59d2eb94fa5f86e60e9b77a02772ca88f7050f8f1276f923a9958
+        run: |
+          set -Eeuo pipefail
+          cli="$RUNNER_TEMP/revanced-cli-6.0.0-all.jar"
+          curl --fail --location --silent --show-error \
+            'https://github.com/ReVanced/revanced-cli/releases/download/v6.0.0/revanced-cli-6.0.0-all.jar' \
+            --output "$cli"
+          printf '%s  %s\n' "$CLI_SHA256" "$cli" | sha256sum --check
+          java -jar "$cli" list-patches \
+            -p .work/output/revanced-patches-6.1.0.rvp \
+            -k .work/output/revanced-patches-public-key.gpg \
+            -s .work/output/revanced-patches-6.1.0.rvp.asc \
+            -a .work/output/revanced-patches-6.1.0.rvp.sigstore.json \
+            -r SkyBotsDeveloper/YouTube-ReForge
+
+      - name: Record signed-bundle provenance and checksums
+        shell: bash
+        env:
+          EXPECTED_FINGERPRINT: ${{ vars.REFORGE_RVP_SIGNING_FINGERPRINT }}
+        run: |
+          set -Eeuo pipefail
+          python3 - .work/output/build-provenance.json "$EXPECTED_FINGERPRINT" <<'PY'
+          import json, pathlib, sys
+          path = pathlib.Path(sys.argv[1])
+          data = json.loads(path.read_text(encoding='utf-8'))
+          data['artifact']['signed'] = True
+          data['artifact']['pgp_signer_fingerprint'] = sys.argv[2].upper()
+          data['artifact']['cli_provenance_verified'] = True
+          data['verification']['pgp_signature_verified'] = True
+          data['verification']['sigstore_identity_verified'] = True
+          data['verification']['official_cli_signature_and_provenance_verified'] = True
+          path.write_text(json.dumps(data, indent=2) + '\n', encoding='utf-8')
+          PY
+          cd .work/output
+          grep -v 'build-provenance.json' SHA256SUMS > SHA256SUMS.tmp
+          mv SHA256SUMS.tmp SHA256SUMS
+          sha256sum revanced-patches-6.1.0.rvp revanced-patches-corresponding-source.tar.gz \
+            build-provenance.json revanced-patches-6.1.0.rvp.asc \
+            revanced-patches-6.1.0.rvp.sigstore.json revanced-patches-public-key.gpg >> SHA256SUMS
+
+      - name: Upload signed, CLI-verified patch bundle and source provenance
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: revanced-patches-${{ github.run_id }}-signed-and-verified
+          path: .work/output/
+          if-no-files-found: error
+          retention-days: 90
+
