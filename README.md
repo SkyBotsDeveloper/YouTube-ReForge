@@ -4,7 +4,7 @@ An intended personal Android build based on official ReVanced sources. This is a
 
 ## Current status
 
-**No application source, Android project, updater, release workflow, signing key, or APK has been produced.** The official ReVanced Patches repository currently returns GitHub HTTP 451 with a DMCA access block. That repository is the source needed to enumerate or apply YouTube patches. The local Android SDK path is configured but does not exist, and the local GitHub CLI credentials are invalid. The private GitHub repository exists but is empty.
+**No application source, Android project, updater, release workflow, signing key, or APK has been produced.** The official ReVanced Patches repository currently returns GitHub HTTP 451 with a DMCA access block. That repository is the source needed to enumerate or apply YouTube patches. The local Android SDK path is configured but points to a missing directory, and the local GitHub CLI credentials are invalid. The private GitHub repository was initially empty; this status and requirements documentation has now been committed there.
 
 Because the patch catalog is unavailable, this repository does not claim feature completeness and does not substitute a mirror, fork, unofficial patch bundle, or prepatched APK. See [BUILD_REPORT.md](BUILD_REPORT.md) for the observed evidence and exact remaining actions.
 

@@ -1,0 +1,25 @@
+# Local Android/Gradle outputs
+.gradle/
+**/build/
+local.properties
+output/
+artifacts/
+
+# Signing material and credentials
+*.jks
+*.keystore
+*.p12
+*.pfx
+*.pem
+*.key
+.secrets/
+.env
+.env.*
+!.env.example
+
+# IDE and OS files
+.idea/
+.vscode/
+*.iml
+Thumbs.db
+Desktop.ini
