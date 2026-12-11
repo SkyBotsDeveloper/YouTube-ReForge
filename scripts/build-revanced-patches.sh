@@ -66,7 +66,7 @@ echo "Installing only required Android SDK packages in $SDK_ROOT"
 set +o pipefail
 yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses >/dev/null
 set -o pipefail
-"$SDKMANAGER" --sdk_root="$SDK_ROOT" "platforms;android;$ANDROID_PLATFORM" "build-tools;$ANDROID_BUILD_TOOLS"
+"$SDKMANAGER" --sdk_root="$SDK_ROOT" "platforms;android-$ANDROID_PLATFORM" "build-tools;$ANDROID_BUILD_TOOLS"
 
 PATCHES_DIR="$WORK/official-revanced-patches"
 PLUGIN_DIR="$WORK/official-patches-gradle-plugin"
