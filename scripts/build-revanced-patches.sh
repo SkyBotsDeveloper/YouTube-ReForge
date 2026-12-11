@@ -130,13 +130,13 @@ fi
 
 export ANDROID_HOME="$SDK_ROOT"
 export ANDROID_SDK_ROOT="$SDK_ROOT"
+export REFORGE_LOCAL_MAVEN="$LOCAL_MAVEN"
 export GRADLE_USER_HOME="$WORK/gradle-home"
 mkdir -p "$GRADLE_USER_HOME"
 chmod +x "$PATCHES_DIR/gradlew"
 (
   cd "$PATCHES_DIR"
   ./gradlew --no-daemon --stacktrace \
-    -Prevanced.localMaven="$LOCAL_MAVEN" \
     :patches:buildAndroid
 )
 
