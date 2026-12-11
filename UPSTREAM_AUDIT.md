@@ -1,8 +1,10 @@
 # Upstream availability, provenance, and alternatives
 
-**Checked:** 2026-12-11. Source and build pins are recorded in [UPSTREAM_PINS.json](UPSTREAM_PINS.json).
+**Checked:** 2026-12-12. Source and build pins are recorded in [UPSTREAM_PINS.json](UPSTREAM_PINS.json).
 
 ## Official ReVanced source
+
+On 2026-12-12, the GitLab tags page still showed 6.1.0 as the latest stable release, with 6.1.1-dev.4 as a prerelease; no newer stable pin was found. The GitHub API for ReVanced's renamed ravanced-patches repository returned HTTP 451 and cited the same DMCA block. The official status announcement continues to direct users to GitLab, so ReForge remains on that developer-designated source and does not route around the GitHub block.
 
 The official [ReVanced status repository](https://github.com/ReVanced/where-is-revanced-patches) says a third party submitted a DMCA notice, ReVanced submitted a counter-notification, and the developers designated [gitlab.com/revanced/revanced-patches](https://gitlab.com/revanced/revanced-patches) as the temporary official repository. The GitLab project itself links back to that status announcement and describes itself as temporary until the GitHub repository returns. This independently verifies the user-supplied GitLab location as developer-designated upstream rather than an unofficial mirror.
 
@@ -42,3 +44,4 @@ None of the alternatives establishes universal manufacturer/ABI support from its
 ## Source-use conditions
 
 The temporary GitLab source is developer-designated and available under its included GPLv3 license. The build workflow pins its exact commit, includes the official patch Gradle plugin pinned by immutable commit, and archives corresponding source and the small build-only local-resolution changes. No source from third-party mirrors is used. The complaint/counter-notification record is preserved above; before any public release or source change, recheck the official announcement, repository license, and legal status.
+

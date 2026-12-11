@@ -8,7 +8,7 @@ The official ReVanced Patches developers have designated their public GitLab rep
 
 This project now has a source-derived catalog of 86 named patches, pinned provenance, and a weekly source-drift check. The Linux GitHub Actions workflow successfully compiled the pinned official patch source into an unsigned `.rvp` and corresponding source archive ([run 48801169825](https://github.com/SkyBotsDeveloper/YouTube-ReForge/actions/runs/48801169825)). The workflow pins the moving ReVanced protobuf Gradle plugin to an immutable official commit. Repeated builds from the pinned source produced different `.rvp` digests, so each output is checksum-recorded and bit-for-bit reproducibility is not claimed. The Windows build stopped when the sandbox could not launch Google's verified `protoc` binary; the cloud workflow uses an Ubuntu runner for that native step.
 
-**No YouTube APK has been produced.** There is no verified original APK, trusted RVP signature plus build attestation, release signing identity, or updater implementation. The cloud build is configured to produce only the official patch bundle and corresponding GPL source archive. It will not distribute a modified YouTube APK. No CLI verification bypass is used.
+**No YouTube APK has been produced.** There is no authorized verified input APK or trusted RVP signature plus build attestation. Persistent PGP, APK-release, and update-metadata signing identities have been created locally and validated; the RVP signer is not yet configured in GitHub Actions, and the Android keys have no offline backup. No ReForge app/updater integration or private update host exists. The cloud build currently produces the official patch bundle and corresponding GPL source archive. It will not publicly distribute a modified YouTube APK. No CLI verification bypass is used.
 
 ## Project documents
 
@@ -25,7 +25,7 @@ This project now has a source-derived catalog of 86 named patches, pinned proven
 
 ## Workflows
 
-- **Build official patch source:** manually through GitHub Actions or when build inputs change. Artifacts are retained for three days and include the `.rvp`, source archive, checksums, catalog, and provenance record. The bundle is not considered trusted by the CLI until both an approved PGP signature and a GitHub build attestation can be verified.
+- **Build official patch source:** manually through GitHub Actions or when build inputs change. Artifacts are retained for 90 days and include the `.rvp`, source archive, checksums, catalog, and provenance record. The bundle is not considered trusted by the CLI until both an approved PGP signature and a GitHub build attestation can be verified.
 - **Check upstream drift:** weekly against the developer-designated GitLab `main` branch. It reports changes for review; it never executes or automatically promotes new upstream code.
 
 ## Official references
@@ -37,3 +37,4 @@ This project now has a source-derived catalog of 86 named patches, pinned proven
 - [ReVanced Patcher](https://github.com/ReVanced/revanced-patcher)
 - [ReVanced Manager](https://github.com/ReVanced/revanced-manager)
 - [ReVanced GmsCore](https://github.com/ReVanced/GmsCore)
+

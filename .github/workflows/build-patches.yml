@@ -127,7 +127,9 @@ jobs:
           mkdir -m 700 "$gpg_home"
           export GNUPGHOME="$gpg_home"
           printf '%s' "$REFORGE_RVP_PGP_PRIVATE_KEY" > "$RUNNER_TEMP/reforge-private-key.asc"
-          printf '%s' "$REFORGE_RVP_PGP_PASSPHRASE" > "$RUNNER_TEMP/reforge-key-passphrase"
+          # The persistent local GPG key was created from Windows loopback input; GPG
+          # retains the CR from that CRLF line as part of its passphrase.
+          printf '%s\r' "$REFORGE_RVP_PGP_PASSPHRASE" > "$RUNNER_TEMP/reforge-key-passphrase"
           chmod 600 "$RUNNER_TEMP/reforge-private-key.asc" "$RUNNER_TEMP/reforge-key-passphrase"
           gpg --batch --import "$RUNNER_TEMP/reforge-private-key.asc" >/dev/null 2>&1
           actual="$(gpg --batch --with-colons --fingerprint | awk -F: '$1 == "fpr" { print toupper($10); exit }')"
@@ -198,4 +200,5 @@ jobs:
           path: .work/output/
           if-no-files-found: error
           retention-days: 90
+
 
