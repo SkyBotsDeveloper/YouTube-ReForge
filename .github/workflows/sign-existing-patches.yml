@@ -1,0 +1,379 @@
+name: Sign and verify an existing ReVanced patch build
+
+on:
+  workflow_dispatch:
+    inputs:
+      source_build_run_id:
+        description: Successful main-branch Build official ReVanced patch bundle run; defaults to preserved run 48868595566
+        required: true
+        default: '48868595566'
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sign-existing-patches-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  inspect_source:
+    name: Verify preserved build artifact without signing secrets
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      source_run_head_sha: ${{ steps.validate.outputs.source_run_head_sha }}
+      source_artifact_digest: ${{ steps.validate.outputs.source_artifact_digest }}
+      source_artifact_id: ${{ steps.validate.outputs.source_artifact_id }}
+      rvp_sha256: ${{ steps.verify_bundle.outputs.rvp_sha256 }}
+    steps:
+      - name: Check out validation policy
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Validate source run and immutable artifact record
+        id: validate
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_BUILD_RUN_ID: ${{ inputs.source_build_run_id }}
+        run: |
+          set -Eeuo pipefail
+          [[ "$SOURCE_BUILD_RUN_ID" =~ ^[0-9]{10,20}$ ]] || { echo 'Source build run ID must contain only 10–20 decimal digits.' >&2; exit 1; }
+          api="$GITHUB_API_URL/repos/$GITHUB_REPOSITORY/actions/runs/$SOURCE_BUILD_RUN_ID"
+          curl --fail --location --silent --show-error \
+            --header "Authorization: Bearer $GH_TOKEN" \
+            --header 'Accept: application/vnd.github+json' \
+            "$api" --output "$RUNNER_TEMP/source-run.json"
+          curl --fail --location --silent --show-error \
+            --header "Authorization: Bearer $GH_TOKEN" \
+            --header 'Accept: application/vnd.github+json' \
+            "$api/artifacts?per_page=100" --output "$RUNNER_TEMP/source-artifacts.json"
+          python3 - "$RUNNER_TEMP/source-run.json" "$RUNNER_TEMP/source-artifacts.json" "$SOURCE_BUILD_RUN_ID" "$GITHUB_REPOSITORY" "$GITHUB_OUTPUT" <<'PY'
+          import json, pathlib, re, sys
+          run = json.loads(pathlib.Path(sys.argv[1]).read_text(encoding='utf-8'))
+          listing = json.loads(pathlib.Path(sys.argv[2]).read_text(encoding='utf-8'))
+          run_id, repository, output = sys.argv[3:]
+          expected_name = f'revanced-patches-{run_id}-unsigned-audit'
+          if str(run.get('id')) != run_id:
+              raise SystemExit('GitHub returned a different source build run ID.')
+          if run.get('repository', {}).get('full_name') != repository or run.get('head_branch') != 'main':
+              raise SystemExit('Source build must belong to this private repository on main.')
+          if run.get('path') != '.github/workflows/build-patches.yml' or run.get('name') != 'Build official ReVanced patch bundle':
+              raise SystemExit('Selected run is not the official pinned source-build workflow.')
+          if run.get('status') != 'completed' or run.get('conclusion') != 'success':
+              raise SystemExit('Selected source build did not complete successfully.')
+          if run.get('event') not in {'push', 'workflow_dispatch'}:
+              raise SystemExit('Selected source build was triggered by an unsupported event.')
+          head_sha = run.get('head_sha', '')
+          if not re.fullmatch(r'[0-9a-f]{40}', head_sha):
+              raise SystemExit('Selected source run has an invalid commit ID.')
+          matches = [item for item in listing.get('artifacts', []) if item.get('name') == expected_name]
+          if len(matches) != 1:
+              raise SystemExit('Expected exactly one unsigned audit artifact for the selected run.')
+          artifact = matches[0]
+          if artifact.get('expired') is not False or not re.fullmatch(r'sha256:[0-9a-f]{64}', artifact.get('digest', '')):
+              raise SystemExit('Source artifact is expired or lacks a valid GitHub SHA-256 digest.')
+          with open(output, 'a', encoding='utf-8') as stream:
+              stream.write(f"source_run_head_sha={head_sha}\n")
+              stream.write(f"source_artifact_digest={artifact['digest']}\n")
+              stream.write(f"source_artifact_id={artifact['id']}\n")
+          PY
+
+      - name: Download the exact unsigned audit artifact
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: revanced-patches-${{ inputs.source_build_run_id }}-unsigned-audit
+          repository: ${{ github.repository }}
+          run-id: ${{ inputs.source_build_run_id }}
+          github-token: ${{ github.token }}
+          path: .work/source-artifact
+
+      - name: Verify source checksums, exact pins, and isolate the unsigned bundle
+        id: verify_bundle
+        shell: bash
+        env:
+          SOURCE_BUILD_RUN_ID: ${{ inputs.source_build_run_id }}
+          SOURCE_RUN_HEAD_SHA: ${{ steps.validate.outputs.source_run_head_sha }}
+          SOURCE_ARTIFACT_DIGEST: ${{ steps.validate.outputs.source_artifact_digest }}
+          SOURCE_ARTIFACT_ID: ${{ steps.validate.outputs.source_artifact_id }}
+        run: |
+          set -Eeuo pipefail
+          python3 - .work/source-artifact "$GITHUB_WORKSPACE/.work/validated-input" "$SOURCE_BUILD_RUN_ID" "$SOURCE_RUN_HEAD_SHA" "$SOURCE_ARTIFACT_DIGEST" "$SOURCE_ARTIFACT_ID" UPSTREAM_PINS.json <<'PY'
+          import hashlib, json, pathlib, re, shutil, sys
+          incoming, destination = pathlib.Path(sys.argv[1]).resolve(), pathlib.Path(sys.argv[2]).resolve()
+          run_id, run_sha, archive_digest, artifact_id, pins_path = sys.argv[3:]
+          pins = json.loads(pathlib.Path(pins_path).read_text(encoding='utf-8'))['revanced_patches']
+          expected_version, expected_commit = pins['version'], pins['commit']
+          if (expected_version, expected_commit) != ('6.1.0', '015fe10a23ea5b919a3fda6e7da2c176517ae75d'):
+              raise SystemExit('The sign-existing workflow is not pinned to the audited source build.')
+          manifests = list(incoming.rglob('build-provenance.json'))
+          if len(manifests) != 1:
+              raise SystemExit('Downloaded artifact must contain exactly one build-provenance.json.')
+          source = manifests[0].parent.resolve()
+          if not source.is_relative_to(incoming):
+              raise SystemExit('Source provenance escaped the downloaded artifact directory.')
+          required = [f'revanced-patches-{expected_version}.rvp', 'revanced-patches-corresponding-source.tar.gz', 'build-provenance.json', 'SHA256SUMS']
+          for name in required:
+              path = source / name
+              if not path.is_file() or path.is_symlink():
+                  raise SystemExit(f'Missing or unsafe source-build file: {name}')
+          provenance = json.loads((source / 'build-provenance.json').read_text(encoding='utf-8'))
+          patch_source = provenance.get('patch_source', {})
+          artifact = provenance.get('artifact', {})
+          verification = provenance.get('verification', {})
+          if (patch_source.get('commit'), patch_source.get('version'), patch_source.get('license')) != (expected_commit, expected_version, 'GNU GPL version 3'):
+              raise SystemExit('Source-build provenance does not match the pinned official source and license.')
+          if artifact.get('file') != required[0] or artifact.get('signed') is not False or artifact.get('cli_provenance_verified') is not False:
+              raise SystemExit('Expected an unsigned, untrusted patch bundle before signing.')
+          if verification.get('cli_bypass_used') is not False or verification.get('source_catalog_reconciled') is not True:
+              raise SystemExit('Source build metadata lacks the no-bypass catalog reconciliation record.')
+          checks = {}
+          for line in (source / 'SHA256SUMS').read_text(encoding='ascii').splitlines():
+              match = re.fullmatch(r'([0-9a-f]{64})\s+[* ]?(.+)', line)
+              if not match:
+                  raise SystemExit('Malformed source SHA256SUMS entry.')
+              name = pathlib.PurePosixPath(match.group(2).replace('\\', '/')).name
+              if name in checks:
+                  raise SystemExit(f'Duplicate checksum entry: {name}')
+              checks[name] = match.group(1)
+          for name in required[:3]:
+              actual = hashlib.sha256((source / name).read_bytes()).hexdigest()
+              if checks.get(name) != actual:
+                  raise SystemExit(f'Source checksum mismatch: {name}')
+              if name.endswith('.rvp') and artifact.get('sha256') != actual:
+                  raise SystemExit('RVP digest differs from the source build provenance record.')
+          if destination.exists():
+              raise SystemExit('Refusing to overwrite an existing validated-input directory.')
+          destination.mkdir(parents=True, mode=0o700)
+          for name in required:
+              shutil.copyfile(source / name, destination / name)
+          provenance['imported_source_build'] = {
+              'workflow': '.github/workflows/build-patches.yml',
+              'run_id': run_id,
+              'run_head_sha': run_sha,
+              'artifact_id': artifact_id,
+              'artifact_digest': archive_digest,
+              'source_artifact_name': f'revanced-patches-{run_id}-unsigned-audit'
+          }
+          (destination / 'build-provenance.json').write_text(json.dumps(provenance, indent=2) + '\n', encoding='utf-8')
+          rvp_sha = hashlib.sha256((destination / required[0]).read_bytes()).hexdigest()
+          (destination / 'SHA256SUMS').write_text(''.join(
+              f"{hashlib.sha256((destination / name).read_bytes()).hexdigest()}  {name}\n"
+              for name in required[:3]
+          ), encoding='ascii')
+          import os
+          output = pathlib.Path(os.environ['GITHUB_OUTPUT'])
+          with output.open('a', encoding='utf-8') as stream:
+              stream.write(f'rvp_sha256={rvp_sha}\n')
+          PY
+
+      - name: Upload validated source input for the isolated signer job
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: reforge-validated-source-${{ github.run_id }}
+          path: .work/validated-input/
+          if-no-files-found: error
+          retention-days: 1
+
+  sign:
+    name: Sign and attest without executing the patch bundle
+    needs: inspect_source
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      actions: read
+      contents: read
+      id-token: write
+    steps:
+      - name: Download validated source input
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: reforge-validated-source-${{ github.run_id }}
+          path: .work/input
+
+      - name: Check the validated bundle digest
+        shell: bash
+        env:
+          EXPECTED_RVP_SHA256: ${{ needs.inspect_source.outputs.rvp_sha256 }}
+        run: |
+          set -Eeuo pipefail
+          python3 - .work/input "$EXPECTED_RVP_SHA256" <<'PY'
+          import hashlib, pathlib, re, sys
+          root, expected = pathlib.Path(sys.argv[1]), sys.argv[2]
+          if not re.fullmatch(r'[0-9a-f]{64}', expected):
+              raise SystemExit('Validated RVP digest is malformed.')
+          matches = list(root.glob('revanced-patches-6.1.0.rvp'))
+          if len(matches) != 1 or hashlib.sha256(matches[0].read_bytes()).hexdigest() != expected:
+              raise SystemExit('Downloaded signer input does not match the no-secret source validation job.')
+          PY
+
+      - name: Create detached PGP signature using the persistent v2 identity
+        shell: bash
+        env:
+          REFORGE_RVP_PGP_PRIVATE_KEY: ${{ secrets.REFORGE_RVP_PGP_PRIVATE_KEY }}
+          REFORGE_RVP_PGP_PASSPHRASE: ${{ secrets.REFORGE_RVP_PGP_PASSPHRASE }}
+          EXPECTED_FINGERPRINT: ${{ vars.REFORGE_RVP_SIGNING_FINGERPRINT }}
+          SOURCE_BUILD_RUN_ID: ${{ inputs.source_build_run_id }}
+          SOURCE_RUN_HEAD_SHA: ${{ needs.inspect_source.outputs.source_run_head_sha }}
+          SOURCE_ARTIFACT_ID: ${{ needs.inspect_source.outputs.source_artifact_id }}
+          SOURCE_ARTIFACT_DIGEST: ${{ needs.inspect_source.outputs.source_artifact_digest }}
+        run: |
+          set -Eeuo pipefail
+          : "${REFORGE_RVP_PGP_PRIVATE_KEY:?Configure the protected v2 PGP key secret}"
+          : "${REFORGE_RVP_PGP_PASSPHRASE:?Configure the protected v2 PGP passphrase secret}"
+          expected="$(printf '%s' "$EXPECTED_FINGERPRINT" | tr '[:lower:]' '[:upper:]')"
+          [[ "$expected" =~ ^[0-9A-F]{40}$ ]] || { echo 'Configured PGP fingerprint is invalid.' >&2; exit 1; }
+          gpg_home="$RUNNER_TEMP/reforge-gpg-home"
+          key_file="$RUNNER_TEMP/reforge-private-key.asc"
+          passphrase_file="$RUNNER_TEMP/reforge-key-passphrase"
+          mkdir -m 700 "$gpg_home"
+          cleanup() {
+            rm -f -- "$key_file" "$passphrase_file"
+            rm -rf -- "$gpg_home"
+          }
+          trap cleanup EXIT
+          export GNUPGHOME="$gpg_home"
+          printf '%s' "$REFORGE_RVP_PGP_PRIVATE_KEY" > "$key_file"
+          printf '%s\r' "$REFORGE_RVP_PGP_PASSPHRASE" > "$passphrase_file"
+          chmod 600 "$key_file" "$passphrase_file"
+          gpg --batch --import "$key_file" >/dev/null 2>&1
+          actual="$(gpg --batch --with-colons --fingerprint | awk -F: '$1 == "fpr" { print toupper($10); exit }')"
+          [[ "$actual" == "$expected" ]] || { echo 'Imported persistent PGP key does not match the configured fingerprint.' >&2; exit 1; }
+          rvp='.work/input/revanced-patches-6.1.0.rvp'
+          gpg --batch --pinentry-mode loopback --passphrase-file "$passphrase_file" \
+            --local-user "$actual" --armor --detach-sign --output "$rvp.asc" "$rvp"
+          gpg --batch --verify "$rvp.asc" "$rvp"
+          gpg --batch --export "$actual" > .work/input/revanced-patches-public-key.gpg
+          python3 - .work/input/build-provenance.json "$actual" "$SOURCE_BUILD_RUN_ID" "$SOURCE_RUN_HEAD_SHA" "$SOURCE_ARTIFACT_ID" "$SOURCE_ARTIFACT_DIGEST" <<'PY'
+          import json, pathlib, sys
+          path = pathlib.Path(sys.argv[1])
+          data = json.loads(path.read_text(encoding='utf-8'))
+          data['artifact']['signed'] = True
+          data['artifact']['pgp_signer_fingerprint'] = sys.argv[2]
+          data['artifact']['cli_provenance_verified'] = False
+          data.setdefault('verification', {})['pgp_signature_verified'] = True
+          data['verification']['sigstore_identity_verified'] = False
+          data['verification']['official_cli_signature_and_provenance_verified'] = False
+          imported = data.get('imported_source_build', {})
+          if (imported.get('run_id'), imported.get('run_head_sha'), imported.get('artifact_id'), imported.get('artifact_digest')) != tuple(sys.argv[3:]):
+              raise SystemExit('Imported source build record changed before signing.')
+          path.write_text(json.dumps(data, indent=2) + '\n', encoding='utf-8')
+          PY
+          (cd .work/input && sha256sum revanced-patches-6.1.0.rvp revanced-patches-corresponding-source.tar.gz \
+            build-provenance.json revanced-patches-6.1.0.rvp.asc revanced-patches-public-key.gpg > SHA256SUMS)
+
+      - name: Create and verify GitHub OIDC Sigstore attestation
+        uses: sigstore/gh-action-sigstore-python@790bc6befb9d733738f18d8f895854b453640ec9 # v3.5.0
+        with:
+          inputs: .work/input/revanced-patches-6.1.0.rvp
+          verify: true
+          verify-cert-identity: https://github.com/SkyBotsDeveloper/YouTube-ReForge/.github/workflows/sign-existing-patches.yml@refs/heads/main
+          verify-oidc-issuer: https://token.actions.githubusercontent.com
+
+      - name: Upload signed intermediate for secret-free official CLI verification
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: reforge-signed-intermediate-${{ github.run_id }}
+          path: .work/input/
+          if-no-files-found: error
+          retention-days: 1
+
+  verify:
+    name: Verify signature and provenance with official CLI
+    needs: sign
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - name: Check out pinned verification policy
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Java 17
+        uses: actions/setup-java@77dd5b2ce225ea11469928ac317850245a74ae78 # v6.2.0
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Download signed bundle from the isolated signer job
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: reforge-signed-intermediate-${{ github.run_id }}
+          path: .work/verified
+
+      - name: Verify source pins and the official CLI signature/provenance
+        shell: bash
+        env:
+          CLI_SHA256: c25549bc17d59d2eb94fa5f86e60e9b77a02772ca88f7050f8f1276f923a9958
+          EXPECTED_SOURCE_RUN_ID: ${{ inputs.source_build_run_id }}
+        run: |
+          set -Eeuo pipefail
+          python3 - .work/verified UPSTREAM_PINS.json "$EXPECTED_SOURCE_RUN_ID" <<'PY'
+          import hashlib, json, pathlib, re, sys
+          root, pins_path, expected_run = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2]), sys.argv[3]
+          pin = json.loads(pins_path.read_text(encoding='utf-8'))['revanced_patches']
+          if (pin['version'], pin['commit']) != ('6.1.0', '015fe10a23ea5b919a3fda6e7da2c176517ae75d'):
+              raise SystemExit('Current verification policy differs from the preserved source build pin.')
+          provenance_path = root / 'build-provenance.json'
+          data = json.loads(provenance_path.read_text(encoding='utf-8'))
+          imported = data.get('imported_source_build', {})
+          if imported.get('run_id') != expected_run or imported.get('workflow') != '.github/workflows/build-patches.yml':
+              raise SystemExit('Signed artifact no longer identifies the selected official source build run.')
+          source = data.get('patch_source', {})
+          if (source.get('commit'), source.get('version'), source.get('license')) != (pin['commit'], pin['version'], 'GNU GPL version 3'):
+              raise SystemExit('Signed artifact source provenance differs from the pinned official source.')
+          rvp = root / 'revanced-patches-6.1.0.rvp'
+          digest = hashlib.sha256(rvp.read_bytes()).hexdigest()
+          if data.get('artifact', {}).get('sha256') != digest or data.get('artifact', {}).get('signed') is not True:
+              raise SystemExit('Signed RVP digest or signing state is invalid.')
+          if data.get('artifact', {}).get('cli_provenance_verified') is not False:
+              raise SystemExit('CLI verification status was set before the official verification step.')
+          PY
+          cli="$RUNNER_TEMP/revanced-cli-6.0.0-all.jar"
+          curl --fail --location --silent --show-error \
+            'https://github.com/ReVanced/revanced-cli/releases/download/v6.0.0/revanced-cli-6.0.0-all.jar' \
+            --output "$cli"
+          printf '%s  %s\n' "$CLI_SHA256" "$cli" | sha256sum --check
+          java -jar "$cli" list-patches \
+            -p .work/verified/revanced-patches-6.1.0.rvp \
+            -k .work/verified/revanced-patches-public-key.gpg \
+            -s .work/verified/revanced-patches-6.1.0.rvp.asc \
+            -a .work/verified/revanced-patches-6.1.0.rvp.sigstore.json \
+            -r SkyBotsDeveloper/YouTube-ReForge \
+            --filter-package-name com.google.android.youtube \
+            --packages --versions --options > "$RUNNER_TEMP/verified-catalog.txt" 2>&1 || {
+              cat "$RUNNER_TEMP/verified-catalog.txt" >&2
+              exit 1
+            }
+          grep -Fq '20.40.45' "$RUNNER_TEMP/verified-catalog.txt" || { cat "$RUNNER_TEMP/verified-catalog.txt" >&2; echo 'Trusted catalog does not declare YouTube 20.40.45.' >&2; exit 1; }
+          python3 - .work/verified/build-provenance.json <<'PY'
+          import json, pathlib, sys
+          path = pathlib.Path(sys.argv[1])
+          data = json.loads(path.read_text(encoding='utf-8'))
+          data['artifact']['cli_provenance_verified'] = True
+          data['verification']['sigstore_identity_verified'] = True
+          data['verification']['official_cli_signature_and_provenance_verified'] = True
+          data['verification']['cli_bypass_used'] = False
+          path.write_text(json.dumps(data, indent=2) + '\n', encoding='utf-8')
+          PY
+          (cd .work/verified && sha256sum revanced-patches-6.1.0.rvp revanced-patches-corresponding-source.tar.gz \
+            build-provenance.json revanced-patches-6.1.0.rvp.asc \
+            revanced-patches-6.1.0.rvp.sigstore.json revanced-patches-public-key.gpg > SHA256SUMS)
+
+      - name: Upload trusted patch bundle and corresponding source
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: revanced-patches-${{ github.run_id }}-signed-and-verified
+          path: .work/verified/
+          if-no-files-found: error
+          retention-days: 90
+
