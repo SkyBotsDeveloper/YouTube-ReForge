@@ -3,6 +3,7 @@
 ## Current state
 
 - The selected official Patches source is available at the developer-designated GitLab project and is pinned in `UPSTREAM_PINS.json`.
+- The official ReVanced Patches API reports stable 6.2.1, newer than the project's available GitLab source pin (6.1.0). The newer bundle/source/trust chain is not verified; `FEATURE_MATRIX.md` enumerates only the pinned 6.1.0 catalog.
 - The CI job builds patch source without signing secrets and does not run a YouTube APK through the CLI.
 - The ReVanced CLI requires a valid PGP signature plus a valid build attestation/repository identity for each RVP. The project has not yet configured either trust artifact for its locally built bundle.
 - Persistent local v2 keys now exist: PGP signer B90DCF91EB8F1B0C46952F58D92D60A005F68783, Android RSA-3072 PKCS#12 release signer (certificate SHA-256 812667ABD96451D0D4C635706F290F08163242E298C34AF8BD30F1E7B0152780), and encrypted ECDSA P-256 update-metadata signer. Their passphrases are CurrentUser DPAPI-protected; the .secrets ACL grants only the current Windows user and SYSTEM. No offline backup exists.
@@ -13,7 +14,7 @@
 
 ## Release and updater implementation added
 
-- config/release-profile.json pins official stable Patches 6.1.0, source commit 015fe10a23ea5b919a3fda6e7da2c176517ae75d, YouTube 20.40.45, intended package app.youtube.reforge, app name YouTube ReForge, and explicitly selects package identity, branding, official GmsCore, monotonic version code, Sentry telemetry disablement, and predictive back gesture. Safety-sensitive patches remain excluded; other patches retain upstream defaults.
+- config/release-profile.json pins the available official source snapshot Patches 6.1.0, source commit 015fe10a23ea5b919a3fda6e7da2c176517ae75d, and its declared YouTube 20.40.45 target. It sets intended package app.youtube.reforge, app name YouTube ReForge, and explicitly selects package identity, branding, official GmsCore, monotonic version code, Sentry telemetry disablement, and predictive back gesture. Safety-sensitive patches remain excluded; other patches retain upstream defaults. The API's newer stable 6.2.1 release is not yet source- or trust-verified.
 - scripts/patch-youtube.sh requires the pinned CLI digest, PGP signer fingerprint, signed bundle checksums, official CLI PGP+Sigstore verification, source archive, and a Google signer trust pin. It validates APK v2/v3/v3.1 signatures and key-rotation lineage with scripts/inspect-source-apk.py and `apksigner`, rejects split input, captures actual successful patch names, and checks the fixed-base-plus-run-number versionCode. scripts/sign-youtube-apk.sh rechecks stage provenance and signs with the existing v2 keystore. The owner APK has passed local checks; private cloud transfer remains separately gated and no upload has occurred.
 - `updater/core` now contains strict canonical metadata parsing, P-256/SHA-256 verification, package/certificate/version/SDK/ABI/HTTPS-host checks, no-redirect metadata fetching, and bounded hash-verified APK downloads. The checked-in public key is the public half of the existing v2 key and is pinned by its recorded SHA-256. `scripts/sign-update-metadata.ps1` uses the DPAPI-protected existing key and verifies the resulting signature; it neither exports nor replaces private material.
 - `updater/android` contains an API 28+ package/signature/ABI verification and `PackageInstaller` handoff adapter that checks the OS install-source permission and explicitly requires user action on Android 12+. Its manifest fragment declares the permission and a non-exported status receiver. It compiled against Android API 34 in GitHub Actions but is not integrated into an app module. No update hostname, APK, signing backup, Android release secret, or user-facing updater integration exists.
@@ -29,3 +30,4 @@
 7. Restrict workflow permissions; actions are pinned to immutable revisions. Keep build artifacts private and short-lived. Never embed GitHub credentials in an APK.
 
 These controls are incomplete. A checksum from the workflow is an integrity hint, not a publisher signature. Until the independent trust requirements are configured and verified, no locally built RVP or APK is suitable for patching or installation. No private key or passphrase is in Git.
+
