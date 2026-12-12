@@ -12,9 +12,14 @@ on:
         required: true
         type: string
       google_certificate_sha256:
-        description: Independently verified Google Play YouTube signer certificate SHA-256
+        description: Independently verified Google YouTube signing-lineage root SHA-256 (the v2/v3 signer for rotated Android 13+ APKs)
         required: true
         type: string
+      source_apk_privately_uploaded_with_permission:
+        description: Confirm that applicable rights allow transferring this proprietary APK into the private GitHub repository and Actions runner
+        required: true
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -26,7 +31,7 @@ concurrency:
 jobs:
   patch:
     name: Verify inputs and patch without release keys
-    if: github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && inputs.source_apk_privately_uploaded_with_permission
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -50,7 +55,10 @@ jobs:
           [[ -n "$sdk_root" ]] || { echo 'Android command-line tools are missing from the runner.' >&2; exit 1; }
           sdkmanager="$(find "$sdk_root/cmdline-tools" -type f -name sdkmanager -path '*/bin/sdkmanager' -print -quit 2>/dev/null || true)"
           [[ -x "$sdkmanager" ]] || { echo 'sdkmanager is unavailable on this runner.' >&2; exit 1; }
-          yes | "$sdkmanager" --sdk_root="$sdk_root" --licenses >/dev/null
+          yes | "$sdkmanager" --sdk_root="$sdk_root" --licenses >/dev/null || {
+            sdk_status=${PIPESTATUS[1]}
+            [[ "$sdk_status" -eq 0 ]] || exit "$sdk_status"
+          }
           "$sdkmanager" --sdk_root="$sdk_root" 'build-tools;36.0.0'
           echo "$sdk_root/build-tools/36.0.0" >> "$GITHUB_PATH"
 
@@ -87,12 +95,13 @@ jobs:
             'c25549bc17d59d2eb94fa5f86e60e9b77a02772ca88f7050f8f1276f923a9958' "$cli" | sha256sum --check
           java -jar "$cli" --version
 
-      - name: Patch with upstream defaults and the ReForge profile
+      - name: Patch with the maximum compatible safe ReForge profile
         shell: bash
         env:
           REFORGE_CLI_JAR: ${{ runner.temp }}/revanced-cli-6.0.0-all.jar
           REFORGE_PATCH_BUNDLE_DIR: ${{ github.workspace }}/inputs/trusted-rvp
           REFORGE_YOUTUBE_CERT_SHA256: ${{ inputs.google_certificate_sha256 }}
+          REFORGE_ANDROID_RELEASE_SEQUENCE: ${{ github.run_number }}
           REFORGE_STAGE_APK_OUTPUT: ${{ github.workspace }}/output/youtube-reforge-stage.apk
         run: |
           set -Eeuo pipefail
@@ -130,7 +139,10 @@ jobs:
           [[ -n "$sdk_root" ]] || { echo 'Android command-line tools are missing from the runner.' >&2; exit 1; }
           sdkmanager="$(find "$sdk_root/cmdline-tools" -type f -name sdkmanager -path '*/bin/sdkmanager' -print -quit 2>/dev/null || true)"
           [[ -x "$sdkmanager" ]] || { echo 'sdkmanager is unavailable on this runner.' >&2; exit 1; }
-          yes | "$sdkmanager" --sdk_root="$sdk_root" --licenses >/dev/null
+          yes | "$sdkmanager" --sdk_root="$sdk_root" --licenses >/dev/null || {
+            sdk_status=${PIPESTATUS[1]}
+            [[ "$sdk_status" -eq 0 ]] || exit "$sdk_status"
+          }
           "$sdkmanager" --sdk_root="$sdk_root" 'build-tools;36.0.0'
           echo "$sdk_root/build-tools/36.0.0" >> "$GITHUB_PATH"
 
@@ -157,6 +169,7 @@ jobs:
         env:
           REFORGE_ANDROID_KEYSTORE: ${{ runner.temp }}/reforge-release-key/release-v2.p12
           REFORGE_ANDROID_KEYSTORE_PASSWORD: ${{ secrets.REFORGE_ANDROID_KEYSTORE_PASSWORD }}
+          REFORGE_ANDROID_RELEASE_SEQUENCE: ${{ github.run_number }}
           REFORGE_STAGE_PROVENANCE: ${{ github.workspace }}/.work/stage/youtube-reforge-stage.apk.provenance.json
           REFORGE_APK_OUTPUT: ${{ github.workspace }}/output/youtube-reforge.apk
         run: |
@@ -174,4 +187,3 @@ jobs:
             output/youtube-reforge.apk.patch.log
           if-no-files-found: error
           retention-days: 30
-

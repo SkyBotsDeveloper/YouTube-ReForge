@@ -12,10 +12,10 @@ No ReForge APK has been built. Android 9 / API 28 and newer remain requested tar
 
 | Area | Status |
 | --- | --- |
-| Android 9 / API 28 | Policy target. The patch script reads the APK's real manifest and never changes `minSdk` to manufacture support. No APK/runtime evidence yet. The updater verifier refuses devices below API 28 and also enforces the artifact's actual `minSdk`. |
+| Android 9 / API 28 | The owner-supplied source manifest reports minSdk 28; the file has not been patched or run on Android. The updater verifier refuses devices below API 28 and enforces the artifact's actual minSdk. |
 | Newer Android releases | Unverified; depends on the official input APK and patch extension behavior. |
-| ARM64 | Unverified; inherited from the original APK only if its native libraries and output are preserved. |
-| ARM32, x86, x86_64 | Unverified; no source APK or output exists to inspect. |
+| ARM64 | Present in the verified source APK; patched-output preservation is untested. |
+| ARM32, x86, x86_64 | All are present in the verified source APK; patched-output preservation is untested. |
 | Phones/tablets/manufacturers | Unverified. Form-factor patches exist but do not prove device behavior. |
 | Google account | The catalog includes GmsCore support. Login, notifications, account switching, history, and Google-service compatibility are untested. |
 | ReForge update client | Pure Java metadata/signature/download core compiles on JDK 17; Android API 28+ PackageInstaller adapter and manifest fragment passed a `javac` compile against Android API 34 in GitHub Actions. They are not integrated into an app module or runtime-tested. |
@@ -25,5 +25,4 @@ Once an authorized original APK and trusted patch bundle are available, compatib
 
 ## Update channels
 
-The current stable upstream pin supports older YouTube versions only. The weekly workflow reports changes to official GitLab `main`; it does not automatically adopt new commits. A future update selector must choose only a verified compatible build for the device and must not silently download or redistribute a proprietary source APK.
-
+The current stable upstream pin supports YouTube through 20.40.45. The owner-supplied APK reports that version and all four ABIs, but its APKMirror source is not approved under the project's authorized-source requirement.

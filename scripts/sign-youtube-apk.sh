@@ -8,6 +8,7 @@ STAGE="${1:-$ROOT/output/youtube-reforge-stage.apk}"
 PROVENANCE="${REFORGE_STAGE_PROVENANCE:-$STAGE.provenance.json}"
 KEYSTORE="${REFORGE_ANDROID_KEYSTORE:-$ROOT/.secrets/android/youtube-reforge-release-v2.p12}"
 OUTPUT="${REFORGE_APK_OUTPUT:-$ROOT/output/youtube-reforge.apk}"
+RELEASE_SEQUENCE="${REFORGE_ANDROID_RELEASE_SEQUENCE:-}"
 EXPECTED_CERT="812667ABD96451D0D4C635706F290F08163242E298C34AF8BD30F1E7B0152780"
 ALIAS="youtube-reforge-release-v2"
 PACKAGE_NAME="app.youtube.reforge"
@@ -18,8 +19,10 @@ need_command() { command -v "$1" >/dev/null 2>&1 || die "Required command is mis
 
 need_file "$STAGE"
 need_file "$PROVENANCE"
+need_file "$STAGE.patch.log"
 need_file "$KEYSTORE"
 [[ -n "${REFORGE_ANDROID_KEYSTORE_PASSWORD:-}" ]] || die 'Set REFORGE_ANDROID_KEYSTORE_PASSWORD in the calling process; it is not accepted on the command line.'
+[[ "$RELEASE_SEQUENCE" =~ ^[1-9][0-9]{0,8}$ ]] || die 'Set REFORGE_ANDROID_RELEASE_SEQUENCE to the positive GitHub Actions run_number.'
 [[ ! -e "$OUTPUT" && ! -e "$OUTPUT.provenance.json" ]] || die 'Refusing to overwrite an existing signed release.'
 need_command python3
 need_command aapt
@@ -31,8 +34,8 @@ STAGE="$(realpath "$STAGE")"
 PROVENANCE="$(realpath "$PROVENANCE")"
 KEYSTORE="$(realpath "$KEYSTORE")"
 STAGE_SHA256="$(sha256sum "$STAGE" | awk '{print $1}')"
-python3 - "$PROVENANCE" "$STAGE_SHA256" <<'PY'
-import json, pathlib, re, sys
+python3 - "$PROVENANCE" "$STAGE_SHA256" "$RELEASE_SEQUENCE" "$STAGE.patch.log" <<'PY'
+import hashlib, json, pathlib, re, sys
 record = json.loads(pathlib.Path(sys.argv[1]).read_text(encoding="utf-8"))
 if record.get("schema") != "youtube-reforge-apk-provenance/v1":
     raise SystemExit("Unknown patch-stage provenance schema.")
@@ -49,12 +52,33 @@ if not re.fullmatch(r"[0-9a-f]{64}", bundle.get("rvpSha256", "")) or not re.full
     raise SystemExit("Stage provenance is missing a source or patch-bundle checksum.")
 if verified.get("sourceApkSignatureVerified") is not True or verified.get("googleCertificateMatch") is not True or verified.get("cliSignatureAndAttestationVerified") is not True or verified.get("verificationBypassUsed") is not False or verified.get("nativeLibrariesPreserved") is not True:
     raise SystemExit("Required source, CLI, no-bypass, or architecture verification is missing.")
-if features.get("customBranding") is not True or features.get("stablePackageIdentity") is not True or features.get("officialGmsCoreSupport") is not True or features.get("safetySensitiveExclusionsApplied") is not True:
+required_features = ("customBranding", "stablePackageIdentity", "officialGmsCoreSupport", "disableSentryTelemetry", "predictiveBackGesture", "monotonicVersionCode", "safetySensitiveExclusionsApplied")
+if features.get("upstreamDefaultEnabledPatches") is not True or any(features.get(name) is not True for name in required_features):
     raise SystemExit("The approved ReForge feature profile is incomplete.")
 if stage.get("packageName") != "app.youtube.reforge" or stage.get("versionName") != "20.40.45" or stage.get("sha256") != sys.argv[2]:
     raise SystemExit("Stage APK package, version, or checksum differs from its provenance.")
-if not isinstance(stage.get("versionCode"), int) or not isinstance(stage.get("minSdk"), int) or not stage.get("abis"):
+if not isinstance(source.get("versionCode"), int) or not isinstance(stage.get("versionCode"), int) or not isinstance(stage.get("minSdk"), int) or not stage.get("abis"):
     raise SystemExit("Stage APK manifest/ABI record is malformed.")
+sequence = int(sys.argv[3])
+expected_version_code = 2000000000 + sequence
+if expected_version_code > 2147483647 or stage["versionCode"] != expected_version_code:
+    raise SystemExit("Stage APK versionCode does not match the fixed-base-plus-release-sequence policy.")
+results = record.get("patchResults", {})
+if results.get("releaseSequence") != sequence or results.get("versionCodeStrategy") != "2000000000 + GitHub Actions run_number":
+    raise SystemExit("Stage provenance release sequence/versionCode strategy is missing or changed.")
+if not isinstance(results.get("appliedPatches"), list) or results.get("appliedCount") != len(set(results["appliedPatches"])) or results.get("appliedCount", 0) < len(results.get("explicitlyEnabled", [])):
+    raise SystemExit("Stage provenance does not contain a complete patch-result list.")
+applied = set(results["appliedPatches"])
+if not set(results.get("explicitlyEnabled", [])) <= applied:
+    raise SystemExit("One or more explicitly enabled patches are absent from the stage provenance.")
+if set(results.get("explicitlyDisabled", [])) & applied:
+    raise SystemExit("A safety-excluded patch appears in the stage provenance.")
+patch_log = pathlib.Path(sys.argv[4]).read_bytes()
+if hashlib.sha256(patch_log).hexdigest() != results.get("patchLogSha256"):
+    raise SystemExit("Patch log SHA-256 does not match the stage provenance.")
+log_successes = set(re.findall(r'INFO:\s+"([^"]+)" succeeded', patch_log.decode("utf-8", errors="replace")))
+if log_successes != applied:
+    raise SystemExit("Patch log successes differ from the recorded patch-result list.")
 PY
 
 WORK_PARENT="${TMPDIR:-/tmp}"
@@ -72,7 +96,8 @@ apksigner verify --verbose "$STAGE" >/dev/null 2>&1 || die 'Patch-stage APK sign
 aapt dump badging "$STAGE" >"$WORK/stage-badging.txt"
 grep -Fq "package: name='$PACKAGE_NAME'" "$WORK/stage-badging.txt" || die 'Patch-stage package ID is not the stable ReForge package.'
 grep -Fq "versionName='20.40.45'" "$WORK/stage-badging.txt" || die 'Patch-stage YouTube version is outside the verified stable target.'
-python3 - "$STAGE" "$WORK/stage-badging.txt" "$PROVENANCE" "$STAGE_SHA256" <<'PY'
+grep -Fq "application-label:'YouTube ReForge'" "$WORK/stage-badging.txt" || die 'Patch-stage application label is not YouTube ReForge.'
+python3 - "$STAGE" "$WORK/stage-badging.txt" "$PROVENANCE" "$STAGE_SHA256" "$RELEASE_SEQUENCE" <<'PY'
 import hashlib, json, pathlib, re, sys, zipfile
 def sha256(path):
     digest = hashlib.sha256()
@@ -102,6 +127,8 @@ if stage.get("sha256") != sys.argv[4] or sha256(apk) != sys.argv[4]:
 source = record["source"]
 if source.get("minSdk") != stage["minSdk"] or source.get("abis") != stage["abis"]:
     raise SystemExit("Patch stage does not preserve source SDK/architecture metadata.")
+if stage["versionCode"] != 2000000000 + int(sys.argv[5]) or stage["versionCode"] <= source["versionCode"]:
+    raise SystemExit("Patch-stage versionCode is not monotonic for this workflow run.")
 PY
 
 apksigner sign --ks "$KEYSTORE" --ks-type PKCS12 --ks-key-alias "$ALIAS" \
@@ -117,6 +144,7 @@ ACTUAL_CERT="$(awk -F': ' '/Signer #1 certificate SHA-256 digest:/ { print toupp
 aapt dump badging "$WORK/youtube-reforge.apk" >"$WORK/release-badging.txt"
 grep -Fq "package: name='$PACKAGE_NAME'" "$WORK/release-badging.txt" || die 'Release signing changed the package identity.'
 grep -Fq "versionName='20.40.45'" "$WORK/release-badging.txt" || die 'Release signing changed the YouTube version.'
+grep -Fq "application-label:'YouTube ReForge'" "$WORK/release-badging.txt" || die 'Release signing changed the ReForge application label.'
 python3 - "$STAGE" "$WORK/youtube-reforge.apk" "$WORK/stage-badging.txt" "$WORK/release-badging.txt" <<'PY'
 import hashlib, pathlib, re, sys, zipfile
 stage, release = map(pathlib.Path, sys.argv[1:3])
@@ -161,4 +189,3 @@ if [[ -f "$STAGE.patch.log" ]]; then install -m 0644 "$STAGE.patch.log" "$OUTPUT
 echo "Created signed YouTube ReForge APK: $OUTPUT"
 echo "SHA-256: $OUTPUT_SHA256"
 echo "Signing certificate SHA-256: $ACTUAL_CERT"
-

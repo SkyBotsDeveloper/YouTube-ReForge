@@ -9,6 +9,7 @@ on:
       - 'updater/android/**'
       - 'scripts/patch-youtube.sh'
       - 'scripts/sign-youtube-apk.sh'
+      - 'scripts/inspect-source-apk.py'
       - 'scripts/create-release-metadata.py'
       - 'scripts/sign-update-metadata.ps1'
       - 'scripts/configure-github-release-signing-secrets.ps1'
@@ -45,7 +46,7 @@ jobs:
           set -Eeuo pipefail
           bash -n scripts/patch-youtube.sh
           bash -n scripts/sign-youtube-apk.sh
-          python3 -m py_compile branding/generate_icon.py scripts/create-release-metadata.py
+          python3 -m py_compile branding/generate_icon.py scripts/create-release-metadata.py scripts/inspect-source-apk.py
           python3 branding/generate_icon.py --output "$RUNNER_TEMP/youtube-reforge.png"
           python3 - "$RUNNER_TEMP/youtube-reforge.png" <<'PY'
           import pathlib, struct, sys
@@ -63,6 +64,12 @@ jobs:
           assert profile['upstream']['version'] == pins['version']
           assert profile['upstream']['supportedYoutubeVersion'] == pins['supported_youtube_max']
           assert profile['application']['packageName'] == 'app.youtube.reforge'
+          assert profile['explicitlyEnabled'] == [
+              'Change package name', 'Custom branding', 'GmsCore support',
+              'Change version code', 'Disable Sentry telemetry', 'Predictive back gesture'
+          ]
+          assert profile['versionCodeStrategy']['formula'] == '2000000000 + GitHub Actions run_number'
+          assert 'Preserve upstream patch defaults and user-configurable ReVanced settings' in profile['settingsPolicy']
           assert len(profile['explicitlyDisabled']) == 16
           print('Release profile and source pins agree.')
           PY
@@ -108,4 +115,3 @@ jobs:
           mkdir -p "$classes"
           mapfile -t sources < <(find updater/core/src/main/java updater/android/src/main/java -type f -name '*.java' -print | sort)
           javac -Xlint:all -Werror -cp "$sdk_root/platforms/android-34/android.jar" -d "$classes" "${sources[@]}"
-
