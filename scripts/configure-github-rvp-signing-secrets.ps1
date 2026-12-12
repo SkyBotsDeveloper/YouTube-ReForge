@@ -4,6 +4,9 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+if ($Repository -ne 'SkyBotsDeveloper/YouTube-ReForge') {
+    throw 'This provisioning script is locked to SkyBotsDeveloper/YouTube-ReForge.'
+}
 
 function Invoke-GhInput {
     param(
@@ -66,8 +69,15 @@ $fingerprint = (Get-Content -LiteralPath $fingerprintPath -Raw).Trim().ToUpperIn
 if ($fingerprint -notmatch '^[0-9A-F]{40}$') { throw 'The stored PGP fingerprint is not a 40-character OpenPGP fingerprint.' }
 
 $gh = Get-Command gh -ErrorAction Stop
-& $gh.Source auth status --hostname github.com *> $null
-if ($LASTEXITCODE -ne 0) { throw 'GitHub CLI is not authenticated. Authenticate gh for the target owner, then rerun this script.' }
+$activeLogin = (& $gh.Source api user --jq .login 2>$null | Out-String).Trim()
+if ($LASTEXITCODE -ne 0 -or $activeLogin -ne 'SkyBotsDeveloper') {
+    throw 'The active GitHub CLI identity is not SkyBotsDeveloper; no secrets were changed.'
+}
+$repositoryInfo = (& $gh.Source api repos/$Repository --jq '{full_name,private,permissions}' 2>$null | Out-String | ConvertFrom-Json)
+if ($LASTEXITCODE -ne 0 -or $repositoryInfo.full_name -ne $Repository -or
+    -not $repositoryInfo.private -or -not $repositoryInfo.permissions.admin) {
+    throw 'The active account lacks verified admin access to the private target repository; no secrets were changed.'
+}
 
 $existingSecrets = (& $gh.Source secret list --repo $Repository 2>$null | Out-String)
 if ($LASTEXITCODE -ne 0) { throw 'Could not inspect repository secret names; refusing to overwrite anything.' }
@@ -107,4 +117,3 @@ finally {
     if ($passphraseBytes) { [Array]::Clear($passphraseBytes, 0, $passphraseBytes.Length) }
     if ($privateKeyBytes) { [Array]::Clear($privateKeyBytes, 0, $privateKeyBytes.Length) }
 }
-

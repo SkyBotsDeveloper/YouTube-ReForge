@@ -1,14 +1,13 @@
 # Installation and GmsCore
 
-No YouTube ReForge APK has been produced. The owner-supplied APKMirror input passed structural, integrity, signing-scheme, and rotation-lineage verification and is accepted as a local patch input under ReVanced's official full-APK source guidance. This does not itself authorize transferring Google's proprietary APK to cloud CI; the workflow requires an explicit rights confirmation for that.
+The verified personal-use APK is at `output/youtube-reforge.apk` (181,378,864 bytes; SHA-256 `c960a84428392e2e0c4935f1fd9b3f3b0cb5b6c5efde6a11630f5290a20d4cd6`). It installs as `app.youtube.reforge`, label **YouTube ReForge**, version `20.40.45` / versionCode `2000000001`, with manifest minimum Android API 28. It is signed with the existing persistent ReForge release certificate. The original `inputs/youtube.apk` remains unchanged.
 
-The pinned official 6.1.0 source declares YouTube 20.40.45 support and `inputs/youtube.apk` matches its package/version/minSdk/standalone/ABI expectations. The official ReVanced API now reports stable 6.2.1; its compatibility is not verified for this input. The APK's verified signer lineage includes a Google legacy certificate fingerprint corroborated by APKMirror's YouTube listing and Google's asset links for Maps, but no Google-published YouTube-specific signer statement was found. See BUILD_REPORT.md for trust, signing, and cloud blockers.
+This is a locally built, private personal-use modification of Google's proprietary YouTube application. Do not upload or publicly redistribute it. No installation has been performed on a phone; Android installer behavior, playback, login, and notifications are unverified. The separate package identity is intended to coexist with the official YouTube package; device-specific conflicts are untested.
 
-The profile selects upstream-default-enabled compatible patches, Change package name, Custom branding, official GmsCore support, Change version code, Disable Sentry telemetry, and Predictive back gesture. It excludes the safety-sensitive features listed in FEATURE_MATRIX.md. The intended package is app.youtube.reforge, display name YouTube ReForge, and original UI is preserved; the icon source is branding/generate_icon.py. These profile settings are configured but have not been applied to an APK.
+The selected official Patches 6.1.0 bundle declares YouTube 20.40.45 compatibility. ReVanced CLI applied 64 patches, including ReForge branding and package identity, official GmsCore support, and compatible upstream defaults. The exact application results are in `output/youtube-reforge.apk.patch.log` and `.provenance.json`.
 
-## Official ReVanced GmsCore
+## Google account support
 
-The profile explicitly enables the official upstream **GmsCore support** patch, whose declared dependencies include the package-name and extension patches. It does not copy or bundle a GmsCore APK, impersonate Google Play Services, or collect Google credentials. If non-root Google account integration is used, install only the official [ReVanced GmsCore release](https://github.com/ReVanced/GmsCore/releases/latest) and verify its release signature/metadata. Playback, notifications, login, history, and device compatibility are untested.
+The APK includes the official upstream **GmsCore support** patch; it does not bundle a GmsCore APK, impersonate Google Play Services, or collect Google credentials. If the device lacks Google Play Services and account integration is needed, use only the [official ReVanced GmsCore releases](https://github.com/ReVanced/GmsCore/releases/latest) and verify their release authenticity. Account login and playback remain untested.
 
-The patch bundle and source are subject to their upstream GPLv3 license and attribution notices. YouTube remains Google's proprietary application; this personal project does not publish modified YouTube APKs.
-
+Allow installation from the app used to open the APK only if you choose to sideload it; Android retains its normal package-installer confirmation. Do not disable Android security controls.

@@ -2,6 +2,8 @@
 .gradle/
 .work/
 **/build/
+__pycache__/
+*.py[cod]
 local.properties
 output/
 artifacts/
@@ -26,4 +28,3 @@ branding/youtube-reforge.png
 *.iml
 Thumbs.db
 Desktop.ini
-

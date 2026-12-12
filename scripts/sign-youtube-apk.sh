@@ -139,7 +139,7 @@ apksigner verify --verbose --print-certs "$WORK/youtube-reforge.apk" >"$WORK/rel
   cat "$WORK/release-signature.txt" >&2
   die 'Release APK signature verification failed.'
 }
-ACTUAL_CERT="$(awk -F': ' '/Signer #1 certificate SHA-256 digest:/ { print toupper($2); exit }' "$WORK/release-signature.txt" | tr -d ':')"
+ACTUAL_CERT="$(awk -F': ' '/^Signer .*certificate SHA-256 digest:/ { print toupper($NF); exit }' "$WORK/release-signature.txt" | tr -d ':')"
 [[ "$ACTUAL_CERT" == "$EXPECTED_CERT" ]] || die 'Release APK does not use the existing v2 Android signing identity.'
 aapt dump badging "$WORK/youtube-reforge.apk" >"$WORK/release-badging.txt"
 grep -Fq "package: name='$PACKAGE_NAME'" "$WORK/release-badging.txt" || die 'Release signing changed the package identity.'

@@ -11,19 +11,26 @@ import java.time.Instant;
 import java.util.Locale;
 import java.util.Set;
 
-/** Fetches a signed stable manifest over HTTPS, without cookies, credentials, or redirects. */
+/** Fetches a signed stable manifest over HTTPS, without cookies or redirects. */
 public final class SignedMetadataClient {
     private SignedMetadataClient() { }
 
     public static ReleaseVerifier.VerifiedRelease fetch(URI metadataUri, URI signatureUri, PublicKey trustAnchor,
                                                          ReleaseVerifier.Policy policy, Instant now) throws Exception {
+        return fetch(metadataUri, signatureUri, trustAnchor, policy, now, HttpsAuthorizationProvider.NONE);
+    }
+
+    public static ReleaseVerifier.VerifiedRelease fetch(URI metadataUri, URI signatureUri, PublicKey trustAnchor,
+                                                         ReleaseVerifier.Policy policy, Instant now,
+                                                         HttpsAuthorizationProvider authorizationProvider) throws Exception {
+        if (authorizationProvider == null) throw new IllegalArgumentException("Authorization provider must not be null.");
         validateEndpoint(metadataUri, policy);
         validateEndpoint(signatureUri, policy);
         if (!metadataUri.getHost().equalsIgnoreCase(signatureUri.getHost())) {
             throw new SecurityException("Metadata and detached signature must use the same configured host.");
         }
-        byte[] metadata = get(metadataUri, 32768, "text/plain");
-        byte[] signature = get(signatureUri, 512, "text/plain");
+        byte[] metadata = get(metadataUri, 32768, "text/plain", authorizationProvider);
+        byte[] signature = get(signatureUri, 512, "text/plain", authorizationProvider);
         return ReleaseVerifier.verify(metadata, signature, trustAnchor, policy, now);
     }
 
@@ -36,7 +43,7 @@ public final class SignedMetadataClient {
         }
     }
 
-    private static byte[] get(URI uri, int limit, String accept) throws IOException {
+    private static byte[] get(URI uri, int limit, String accept, HttpsAuthorizationProvider authorizationProvider) throws IOException {
         HttpsURLConnection connection = null;
         try {
             connection = (HttpsURLConnection) new URL(uri.toASCIIString()).openConnection();
@@ -48,6 +55,7 @@ public final class SignedMetadataClient {
             connection.setRequestProperty("Cache-Control", "no-cache, no-store");
             connection.setRequestProperty("Pragma", "no-cache");
             connection.setRequestProperty("User-Agent", "YouTube-ReForge-Updater/1");
+            applyAuthorization(connection, uri, authorizationProvider);
             int status = connection.getResponseCode();
             if (status != HttpsURLConnection.HTTP_OK) throw new IOException("Update metadata server returned HTTP " + status + "; redirects are not followed.");
             long declared = connection.getContentLengthLong();
@@ -65,5 +73,20 @@ public final class SignedMetadataClient {
             if (connection != null) connection.disconnect();
         }
     }
-}
 
+    static void applyAuthorization(HttpsURLConnection connection, URI uri,
+                                   HttpsAuthorizationProvider authorizationProvider) throws IOException {
+        String token = authorizationProvider.bearerToken(uri);
+        String value = bearerHeader(token);
+        if (value != null) connection.setRequestProperty("Authorization", value);
+    }
+
+    static String bearerHeader(String token) {
+        if (token == null) return null;
+        if (token.isEmpty() || token.length() > 4090
+                || !token.matches("[A-Za-z0-9\\-._~+/]+=*")) {
+            throw new SecurityException("Update authorization token has an invalid or unsafe format.");
+        }
+        return "Bearer " + token;
+    }
+}

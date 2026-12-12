@@ -160,7 +160,7 @@ for patch in 'Change package name' 'Custom branding' 'GmsCore support' \
   grep -Fq "Name: $patch" "$WORK/patch-catalog.txt" || die "The trusted bundle lacks the required $patch patch."
 done
 grep -Fq "$SUPPORTED_YOUTUBE" "$WORK/patch-catalog.txt" || die "The trusted bundle does not declare YouTube $SUPPORTED_YOUTUBE compatibility."
-for option in 'Name: packageName' 'Name: appName' 'Name: iconPath' 'Name: versionCode'; do
+for option in 'Name: Package name' 'Name: App name' 'Name: Custom icon' 'Name: Version code'; do
   grep -Fq "$option" "$WORK/patch-catalog.txt" || die "The trusted CLI catalog lacks required branding option $option."
 done
 
@@ -188,7 +188,9 @@ lineage = inspection.get("verifiedRotationLineage", [])
 if lineage and lineage[0].get("certificateSha256", "").upper() != expected:
     raise SystemExit("The APK signing rotation does not originate from the pinned Google certificate.")
 apksigner_certificates = {value.upper() for value in re.findall(
-    r"Signer #[0-9]+ certificate SHA-256 digest:\s*([0-9A-Fa-f:]+)", signature_text
+    r"^Signer(?:\s+#\d+|\s+\([^)]*\))\s+certificate SHA-256 digest:\s*([0-9A-Fa-f:]+)",
+    signature_text,
+    re.M,
 )}
 apksigner_certificates = {value.replace(":", "") for value in apksigner_certificates}
 if not apksigner_certificates:
@@ -237,13 +239,18 @@ open(properties_path, "w", encoding="utf-8").write(json.dumps(data, indent=2) + 
 PY
 EXPECTED_REFORGE_VERSION_CODE="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["expectedReforgeVersionCode"])' "$WORK/source-properties.json")"
 
-python3 "$ROOT/branding/generate_icon.py" --output "$WORK/youtube-reforge.png" >/dev/null
+python3 "$ROOT/branding/generate_icon.py" --output-dir "$WORK/youtube-reforge-icon" >/dev/null
+CUSTOM_ICON_PATH="$WORK/youtube-reforge-icon"
+if command -v cygpath >/dev/null 2>&1; then
+  # MSYS may rewrite a POSIX path embedded in a -Okey=value argument as D:\d\... .
+  CUSTOM_ICON_PATH="$(cygpath -m "$CUSTOM_ICON_PATH")"
+fi
 PATCH_ARGS=(
   patch -p "$RVP" -k "$PUBLIC_KEY" -s "$RVP_ASC" -a "$RVP_ATTESTATION" -r "$PATCH_REPOSITORY"
-  -e 'Change package name' "-OpackageName=$PACKAGE_NAME"
-  -e 'Custom branding' "-OappName=$APP_NAME" "-OiconPath=$WORK/youtube-reforge.png"
+  -e 'Change package name' "-OPackage name=$PACKAGE_NAME"
+  -e 'Custom branding' "-OApp name=$APP_NAME" "-OCustom icon=$CUSTOM_ICON_PATH"
   -e 'GmsCore support'
-  -e 'Change version code' "-OversionCode=$EXPECTED_REFORGE_VERSION_CODE"
+  -e 'Change version code' "-OVersion code=$EXPECTED_REFORGE_VERSION_CODE"
   -e 'Disable Sentry telemetry'
   -e 'Predictive back gesture'
   -o "$WORK/patched-stage.apk" "$INPUT"
@@ -276,8 +283,9 @@ import hashlib, pathlib, re, sys, zipfile
 import json
 
 src, out = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2])
-src_badging, out_badging = pathlib.Path(sys.argv[3]).read_text(), pathlib.Path(sys.argv[4]).read_text()
-source_properties = json.loads(pathlib.Path(sys.argv[6]).read_text())
+src_badging = pathlib.Path(sys.argv[3]).read_text(encoding="utf-8", errors="strict")
+out_badging = pathlib.Path(sys.argv[4]).read_text(encoding="utf-8", errors="strict")
+source_properties = json.loads(pathlib.Path(sys.argv[6]).read_text(encoding="utf-8", errors="strict"))
 expected_version_code = int(sys.argv[7])
 def manifest(text):
     package = re.search(r"^package: name='([^']+)' versionCode='([^']*)' versionName='([^']*)'", text, re.M)
@@ -321,9 +329,9 @@ python3 - "$OUTPUT.provenance.json.tmp.$$" "$INPUT" "$INPUT_SHA256" "$actual_goo
 import hashlib, json, pathlib, sys
 import re
 destination, source_name, source_hash, google_cert, output_name, output_hash, version, commit, cli_hash, rvp, rvp_sig, attestation, public_key, profile, properties, inspection_path, patch_log_path = sys.argv[1:]
-props = json.loads(pathlib.Path(properties).read_text())
-inspection = json.loads(pathlib.Path(inspection_path).read_text())
-profile_data = json.loads(pathlib.Path(profile).read_text())
+props = json.loads(pathlib.Path(properties).read_text(encoding="utf-8", errors="strict"))
+inspection = json.loads(pathlib.Path(inspection_path).read_text(encoding="utf-8", errors="strict"))
+profile_data = json.loads(pathlib.Path(profile).read_text(encoding="utf-8", errors="strict"))
 log = pathlib.Path(patch_log_path).read_text(encoding="utf-8", errors="replace")
 applied = list(dict.fromkeys(re.findall(r'INFO:\s+"([^"]+)" succeeded', log)))
 missing = sorted(set(profile_data["explicitlyEnabled"]) - set(applied))

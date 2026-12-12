@@ -3,6 +3,9 @@ param([string] $Repository = 'SkyBotsDeveloper/YouTube-ReForge')
 
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Security
+if ($Repository -ne 'SkyBotsDeveloper/YouTube-ReForge') {
+    throw 'This provisioning script is locked to SkyBotsDeveloper/YouTube-ReForge.'
+}
 
 function Send-GhSecret {
     param([Parameter(Mandatory)] [string] $Name, [Parameter(Mandatory)] [byte[]] $Value)
@@ -62,8 +65,15 @@ if ($certificateFingerprint -ne '812667ABD96451D0D4C635706F290F08163242E298C34AF
 }
 
 $gh = Get-Command gh -ErrorAction Stop
-& $gh.Source auth status --hostname github.com *> $null
-if ($LASTEXITCODE -ne 0) { throw 'Authenticate GitHub CLI for the repository owner, then rerun this script.' }
+$activeLogin = (& $gh.Source api user --jq .login 2>$null | Out-String).Trim()
+if ($LASTEXITCODE -ne 0 -or $activeLogin -ne 'SkyBotsDeveloper') {
+    throw 'The active GitHub CLI identity is not SkyBotsDeveloper; no secrets were changed.'
+}
+$repositoryInfo = (& $gh.Source api repos/$Repository --jq '{full_name,private,permissions}' 2>$null | Out-String | ConvertFrom-Json)
+if ($LASTEXITCODE -ne 0 -or $repositoryInfo.full_name -ne $Repository -or
+    -not $repositoryInfo.private -or -not $repositoryInfo.permissions.admin) {
+    throw 'The active account lacks verified admin access to the private target repository; no secrets were changed.'
+}
 $existing = (& $gh.Source secret list --repo $Repository 2>$null | Out-String)
 if ($LASTEXITCODE -ne 0) { throw 'Could not inspect repository secret names; refusing to provision.' }
 $names = @('REFORGE_ANDROID_KEYSTORE_BASE64','REFORGE_ANDROID_KEYSTORE_PASSWORD')
@@ -97,4 +107,3 @@ finally {
         if ($bytes) { [Array]::Clear($bytes, 0, $bytes.Length) }
     }
 }
-

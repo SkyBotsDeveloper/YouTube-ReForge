@@ -62,6 +62,12 @@ public final class UpdateCoreSelfTest {
             ReleaseVerifier.verify(lowerManifestMinSdk, sign(keyPair, lowerManifestMinSdk), keyPair.getPublic(), policy(1, policyAbis(), policyHosts(), 27), NOW);
         });
         reject("duplicate/noncanonical fields", () -> ReleaseMetadata.parse(replace(payload, "channel=stable\n", "channel=stable\nchannel=stable\n")));
+        require(SignedMetadataClient.bearerHeader(null) == null, "public endpoint unexpectedly received authorization");
+        require("Bearer abc.DEF_123-~+/=".equals(SignedMetadataClient.bearerHeader("abc.DEF_123-~+/=")),
+                "valid OAuth bearer token was not bounded and formatted correctly");
+        reject("bearer header injection", () -> SignedMetadataClient.bearerHeader("token\r\nX-Injected: yes"));
+        reject("empty bearer token", () -> SignedMetadataClient.bearerHeader(""));
+        reject("oversized bearer token", () -> SignedMetadataClient.bearerHeader("x".repeat(4091)));
 
         Path trustFile = Path.of(args[0]);
         byte[] trustPem = Files.readAllBytes(trustFile);
@@ -127,4 +133,3 @@ public final class UpdateCoreSelfTest {
         return result.toString();
     }
 }
-

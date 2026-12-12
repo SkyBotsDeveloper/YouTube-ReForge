@@ -19,6 +19,12 @@ public final class VerifiedReleaseDownloader {
     private VerifiedReleaseDownloader() { }
 
     public static Path download(ReleaseVerifier.VerifiedRelease release, Path destination) throws IOException {
+        return download(release, destination, HttpsAuthorizationProvider.NONE);
+    }
+
+    public static Path download(ReleaseVerifier.VerifiedRelease release, Path destination,
+                                HttpsAuthorizationProvider authorizationProvider) throws IOException {
+        if (authorizationProvider == null) throw new IllegalArgumentException("Authorization provider must not be null.");
         ReleaseMetadata metadata = release.getMetadata();
         Path parent = destination.toAbsolutePath().getParent();
         if (parent == null || !Files.isDirectory(parent)) throw new IOException("Update destination directory does not exist.");
@@ -34,6 +40,7 @@ public final class VerifiedReleaseDownloader {
             connection.setRequestMethod("GET");
             connection.setRequestProperty("Accept", "application/vnd.android.package-archive");
             connection.setRequestProperty("User-Agent", "YouTube-ReForge-Updater/1");
+            SignedMetadataClient.applyAuthorization(connection, metadata.getApkUri(), authorizationProvider);
             int status = connection.getResponseCode();
             if (status != HttpsURLConnection.HTTP_OK) throw new IOException("Update server returned HTTP " + status + "; redirects are not followed.");
             long declaredLength = connection.getContentLengthLong();
@@ -75,4 +82,3 @@ public final class VerifiedReleaseDownloader {
         return out.toString();
     }
 }
-

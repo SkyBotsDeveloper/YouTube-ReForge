@@ -17,7 +17,7 @@ ABIS = {"arm64-v8a", "armeabi-v7a", "x86", "x86_64"}
 
 
 def run(args):
-    return subprocess.run(args, check=True, capture_output=True, text=True).stdout
+    return subprocess.run(args, check=True, capture_output=True, text=True, encoding="utf-8", errors="strict").stdout
 
 
 def main():
@@ -28,6 +28,7 @@ def main():
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--aapt", default="aapt")
     parser.add_argument("--apksigner", default="apksigner")
+    parser.add_argument("--apksigner-jar", type=Path, help="Use the official Android Build Tools apksigner JAR directly (useful from Windows).")
     args = parser.parse_args()
 
     apk = args.apk.resolve(strict=True)
@@ -41,11 +42,18 @@ def main():
             or url.port not in (None, 443) or url.hostname.lower() not in hosts or not url.path):
         raise SystemExit("APK URL must use HTTPS on the default TLS port and an explicitly allowed host.")
 
-    signature_output = run([args.apksigner, "verify", "--verbose", "--print-certs", str(apk)])
-    match = re.search(r"Signer #1 certificate SHA-256 digest:\s*([0-9a-fA-F:]+)", signature_output)
-    if not match:
+    signer_command = [args.apksigner]
+    if args.apksigner_jar:
+        signer_command = ["java", "-jar", str(args.apksigner_jar.resolve(strict=True))]
+    signature_output = run([*signer_command, "verify", "--verbose", "--print-certs", str(apk)])
+    matches = re.findall(
+        r"^Signer(?:\s+#\d+|\s+\([^)]*\))\s+certificate SHA-256 digest:\s*([0-9a-fA-F:]+)",
+        signature_output,
+        re.M,
+    )
+    if len(matches) != 1:
         raise SystemExit("Cannot find a verified APK signer certificate digest.")
-    signer = match.group(1).replace(":", "").upper()
+    signer = matches[0].replace(":", "").upper()
     if signer != CERT_SHA256:
         raise SystemExit("APK is not signed by the existing persistent ReForge v2 release identity.")
 
@@ -65,6 +73,9 @@ def main():
         raise SystemExit("Split APKs cannot be advertised as a single update APK.")
 
     with zipfile.ZipFile(apk) as archive:
+        corrupt_entry = archive.testzip()
+        if corrupt_entry:
+            raise SystemExit(f"APK ZIP integrity check failed at {corrupt_entry}.")
         native_abis = {part[1] for name in archive.namelist()
                        if len(part := Path(name).parts) > 2 and part[0] == "lib"}
     if native_abis - ABIS:
@@ -106,4 +117,3 @@ if __name__ == "__main__":
     except subprocess.CalledProcessError as exc:
         sys.stderr.write(exc.stderr or "Verified Android SDK tools failed.\n")
         raise SystemExit(exc.returncode or 1)
-

@@ -1,33 +1,24 @@
 # Security and signing
 
-## Current state
+## Verified release
 
-- The selected official Patches source is available at the developer-designated GitLab project and is pinned in `UPSTREAM_PINS.json`.
-- The official ReVanced Patches API reports stable 6.2.1, newer than the project's available GitLab source pin (6.1.0). The newer bundle/source/trust chain is not verified; `FEATURE_MATRIX.md` enumerates only the pinned 6.1.0 catalog.
-- The CI job builds patch source without signing secrets and does not run a YouTube APK through the CLI.
-- The ReVanced CLI requires a valid PGP signature plus a valid build attestation/repository identity for each RVP. The project has not yet configured either trust artifact for its locally built bundle.
-- Persistent local v2 keys now exist: PGP signer B90DCF91EB8F1B0C46952F58D92D60A005F68783, Android RSA-3072 PKCS#12 release signer (certificate SHA-256 812667ABD96451D0D4C635706F290F08163242E298C34AF8BD30F1E7B0152780), and encrypted ECDSA P-256 update-metadata signer. Their passphrases are CurrentUser DPAPI-protected; the .secrets ACL grants only the current Windows user and SYSTEM. No offline backup exists.
-- An earlier set of local key files remains preserved but its DPAPI passphrase blobs do not decrypt in the current account context; do not use that set. The v2 OpenPGP private export was imported into a clean home and passed a passphrase-file sign/verify check. Its GitHub Actions variable and secrets remain unconfigured.
-- Local `gh auth status` reports invalid cached credentials. The connected GitHub API can read and update the private repository but cannot write Actions secrets. The versioned provisioning script refuses to overwrite existing secret names.
-- `scripts/backup-signing-identities.ps1` creates an authenticated AES-256-GCM encrypted offline backup using PBKDF2-HMAC-SHA512 (600,000 iterations), then decrypts and hashes the result in memory before publishing the file. `scripts/restore-signing-backup.ps1` authenticates before extracting into a new directory restricted to the current user and SYSTEM. Syntax, a disposable cryptographic round trip, and ciphertext tamper rejection passed. No removable drive was available to back up or restore the actual identities, so they remain unbacked-up.
-- The CLI verification bypass option is prohibited by project policy and is not used.
+- The project uses the developer-designated official ReVanced GitLab source, Patches 6.1.0 at commit `015fe10a23ea5b919a3fda6e7da2c176517ae75d`, GPLv3. The source archive, build checksums, and provenance accompany the RVP.
+- The signed RVP was checked by the pinned official ReVanced CLI 6.0.0 with its PGP public key, detached signature, Sigstore SLSA provenance bundle, and GitHub repository identity. No bypass flags were used. The PGP key is the existing ReForge project identity, not an upstream ReVanced key.
+- The final local APK passed ZIP integrity, package/version/minSdk, ABI/library-hash, patch-log/provenance, `apksigner verify`, and certificate-pin checks. It is signed with the persistent v2 Android release identity. The artifact is private personal-use output and is not uploaded to GitHub.
+- The official API reports stable 6.2.1, newer than the used source pin. Its source correspondence, full catalog, signature, and provenance remain unverified; it is not silently substituted.
 
-## Release and updater implementation added
+## Persistent identities and backup
 
-- config/release-profile.json pins the available official source snapshot Patches 6.1.0, source commit 015fe10a23ea5b919a3fda6e7da2c176517ae75d, and its declared YouTube 20.40.45 target. It sets intended package app.youtube.reforge, app name YouTube ReForge, and explicitly selects package identity, branding, official GmsCore, monotonic version code, Sentry telemetry disablement, and predictive back gesture. Safety-sensitive patches remain excluded; other patches retain upstream defaults. The API's newer stable 6.2.1 release is not yet source- or trust-verified.
-- scripts/patch-youtube.sh requires the pinned CLI digest, PGP signer fingerprint, signed bundle checksums, official CLI PGP+Sigstore verification, source archive, and a Google signer trust pin. It validates APK v2/v3/v3.1 signatures and key-rotation lineage with scripts/inspect-source-apk.py and `apksigner`, rejects split input, captures actual successful patch names, and checks the fixed-base-plus-run-number versionCode. scripts/sign-youtube-apk.sh rechecks stage provenance and signs with the existing v2 keystore. The owner APK has passed local checks; private cloud transfer remains separately gated and no upload has occurred.
-- `updater/core` now contains strict canonical metadata parsing, P-256/SHA-256 verification, package/certificate/version/SDK/ABI/HTTPS-host checks, no-redirect metadata fetching, and bounded hash-verified APK downloads. The checked-in public key is the public half of the existing v2 key and is pinned by its recorded SHA-256. `scripts/sign-update-metadata.ps1` uses the DPAPI-protected existing key and verifies the resulting signature; it neither exports nor replaces private material.
-- `updater/android` contains an API 28+ package/signature/ABI verification and `PackageInstaller` handoff adapter that checks the OS install-source permission and explicitly requires user action on Android 12+. Its manifest fragment declares the permission and a non-exported status receiver. It compiled against Android API 34 in GitHub Actions but is not integrated into an app module. No update hostname, APK, signing backup, Android release secret, or user-facing updater integration exists.
+The existing PGP, Android release, and ECDSA update-metadata identities were reused without regeneration or replacement. Private keys are excluded from Git and the APK. The Android signing passphrase was unprotected from its existing CurrentUser DPAPI blob only in process memory for the local release step. GitHub Actions secret values are not recorded here.
 
-## Required release controls
+The owner-authorized AES-256-GCM encrypted cloud-mounted backup was read back and decrypted for authentication/integrity verification at `G:\YouTube-ReForge-Backup\signing-identities-v2-20261212-133951.ytrbackup`. Provider-side synchronization is not independently confirmed; no physical offline copy exists yet. The owner accepted encrypted cloud backup as the current prerequisite and may add offline media later.
 
-1. Accept only a genuine, unmodified YouTube APK acquired through an authorized route. Verify the expected package, Google publisher certificate, hash, manifest, and architectures before patching.
-2. Review pinned upstream source changes before building. Preserve exact source commits, licensing, build patches, checksums, and build logs.
-3. Back up the persistent PGP and Android keys offline by running `pwsh -NoProfile -File D:\YouTube-ReForge\scripts/backup-signing-identities.ps1 -Destination X:\reforge-signing-backup.ytrbackup` with a removable drive substituted for `X:`; retain its recovery phrase separately. Configure the v2 PGP fingerprint variable and protected GitHub secrets using `scripts/configure-github-rvp-signing-secrets.ps1` after reauthenticating the local GitHub CLI. The existing job creates GitHub OIDC Sigstore attestation and requires official CLI verification. Do not place signing secrets in the upstream compilation job.
-4. Keep the Android APK signing key and offline backup outside Git and outside the app. Use a separate release job that consumes only a previously reviewed build artifact and exposes no signing key to the upstream Gradle build.
-5. Sign APK releases with the same stable project key, then verify package, version, manifest, ABI, and APK certificate.
-6. Sign updater metadata with a separate offline-controlled key. The client must verify metadata, APK hash, package, certificate, version/anti-downgrade, Android SDK, and architecture before handing a file to Android's package installer.
-7. Restrict workflow permissions; actions are pinned to immutable revisions. Keep build artifacts private and short-lived. Never embed GitHub credentials in an APK.
+## Build and update controls
 
-These controls are incomplete. A checksum from the workflow is an integrity hint, not a publisher signature. Until the independent trust requirements are configured and verified, no locally built RVP or APK is suitable for patching or installation. No private key or passphrase is in Git.
+- The patcher verifies the PGP signature and Sigstore build provenance with official CLI flags; no verification bypass is used.
+- The signing workflow validates source provenance before secret access and signs in a separate job. The proprietary input APK was not uploaded for this release; CI transfer stays explicitly rights-gated.
+- Release signing uses the existing persistent Android v2 identity. The PGP, Android, and update-metadata keys remain separate. Secret names are configured in the private repository, but values are not stored in project files.
+- The update core verifies canonical signed metadata, HTTPS host allowlists, package/version/certificate/SDK/ABI, anti-downgrade policy, file length, and APK SHA-256; redirects are rejected. The Android adapter uses `PackageInstaller` and Android user confirmation.
+- No production update metadata, hostname, updater UI, or hosting service is configured. No GitHub token or other private repository credential is embedded in the APK.
 
+See `UPDATER.md` for current hosting choices. A private host requires owner authorization before setup. Never publicly distribute the proprietary modified YouTube APK. Real-device installation and runtime behavior remain untested.

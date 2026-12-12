@@ -73,15 +73,76 @@ def generate() -> bytes:
     return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">2I5B", SIZE, SIZE, 8, 6, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(scanlines, 9)) + chunk(b"IEND", b"")
 
 
+def generate_adaptive_layer(size: int, foreground: bool) -> bytes:
+    """Render one ReVanced adaptive-icon layer at its required density size."""
+    pixels = bytearray(size * size * 4)
+    glyph_scale = 48
+    glyph_width = 5 * glyph_scale
+    glyph_height = 7 * glyph_scale
+    glyph_left = (SIZE - glyph_width) // 2
+    glyph_top = (SIZE - glyph_height) // 2 + 10
+
+    for y in range(size):
+        source_y = min(SIZE - 1, y * SIZE // size)
+        for x in range(size):
+            source_x = min(SIZE - 1, x * SIZE // size)
+            offset = (y * size + x) * 4
+
+            if foreground:
+                relative_x = source_x - glyph_left
+                relative_y = source_y - glyph_top
+                is_glyph = False
+                if relative_x >= 0 and relative_y >= 0:
+                    cell_x, cell_y = relative_x // glyph_scale, relative_y // glyph_scale
+                    is_glyph = cell_y < 7 and cell_x < 5 and GLYPH[cell_y][cell_x] == "1"
+                is_spark = any(
+                    abs(source_x - sx) + abs(source_y - sy) <= radius
+                    for sx, sy, radius in ((365, 118, 9), (405, 158, 6), (358, 185, 5))
+                )
+                color = (255, 210, 102, 255) if is_spark else (241, 248, 255, 255) if is_glyph else (0, 0, 0, 0)
+            else:
+                blend = source_y / (SIZE - 1)
+                glow_distance = math.hypot(source_x - 360, source_y - 128)
+                glow = max(0.0, 1.0 - glow_distance / 330.0) * 0.22
+                color = tuple(
+                    min(255, round(base + glow * extra))
+                    for base, extra in zip(
+                        (22 + (8 - 22) * blend, 117 + (50 - 117) * blend, 196 + (102 - 196) * blend),
+                        (90, 180, 150),
+                    )
+                ) + (255,)
+
+            pixels[offset : offset + 4] = bytes(color)
+
+    scanlines = b"".join(b"\x00" + pixels[y * size * 4 : (y + 1) * size * 4] for y in range(size))
+    return (
+        b"\x89PNG\r\n\x1a\n"
+        + chunk(b"IHDR", struct.pack(">2I5B", size, size, 8, 6, 0, 0, 0))
+        + chunk(b"IDAT", zlib.compress(scanlines, 9))
+        + chunk(b"IEND", b"")
+    )
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--output", type=Path, default=Path(__file__).with_name("youtube-reforge.png"))
+    parser.add_argument("--output-dir", type=Path, help="Write the density-specific adaptive icon layers expected by ReVanced Custom branding.")
     args = parser.parse_args()
-    args.output.parent.mkdir(parents=True, exist_ok=True)
-    args.output.write_bytes(generate())
-    print(f"Generated {args.output} ({SIZE}x{SIZE} RGBA)")
+    if args.output_dir:
+        if args.output != Path(__file__).with_name("youtube-reforge.png"):
+            parser.error("Use either --output or --output-dir, not both.")
+        dimensions = {"mdpi": 108, "hdpi": 162, "xhdpi": 216, "xxhdpi": 324, "xxxhdpi": 432}
+        for density, size in dimensions.items():
+            directory = args.output_dir / f"mipmap-{density}"
+            directory.mkdir(parents=True, exist_ok=True)
+            (directory / "revanced_adaptive_background_custom.png").write_bytes(generate_adaptive_layer(size, False))
+            (directory / "revanced_adaptive_foreground_custom.png").write_bytes(generate_adaptive_layer(size, True))
+        print(f"Generated five density-specific ReVanced adaptive icon pairs under {args.output_dir}")
+    else:
+        args.output.parent.mkdir(parents=True, exist_ok=True)
+        args.output.write_bytes(generate())
+        print(f"Generated {args.output} ({SIZE}x{SIZE} RGBA)")
 
 
 if __name__ == "__main__":
     main()
-
