@@ -10,7 +10,7 @@ from pathlib import Path
 
 
 CALL_RE = re.compile(r"\b(bytecodePatch|resourcePatch|filePatch)\s*\(")
-RAW_RESOURCE_CALL_RE = re.compile(r"\brawResourcePatch\s*\(")
+RAW_RESOURCE_CALL_RE = re.compile(r"\b(rawResourcePatch)\s*\(")
 STRING_RE = re.compile(r'"(?:\\.|[^"\\])*"')
 VERSION_RE = re.compile(r"\b\d{2,3}\.\d{1,3}\.\d{1,3}\b")
 PATCH_ROOT = Path("patches/src/main/kotlin/app/revanced/patches")
