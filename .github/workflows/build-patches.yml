@@ -103,7 +103,6 @@ jobs:
     timeout-minutes: 15
     permissions:
       actions: read
-      attestations: write
       contents: read
       id-token: write
     steps:
@@ -150,21 +149,78 @@ jobs:
           rm -f "$RUNNER_TEMP/reforge-private-key.asc" "$RUNNER_TEMP/reforge-key-passphrase"
           rm -rf -- "$gpg_home"
 
-      - name: Create GitHub SLSA build provenance attestation
-        id: provenance
-        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+      - name: Install pinned Cosign from Sigstore
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
         with:
-          subject-path: .work/output/revanced-patches-6.1.0.rvp
+          cosign-release: v3.1.5
 
-      - name: Save attestation bundle for official CLI verification
+      - name: Create and self-verify minimal SLSA provenance with public Sigstore
         shell: bash
         env:
-          ATTESTATION_BUNDLE: ${{ steps.provenance.outputs.bundle-path }}
+          PATCHES_SOURCE_COMMIT: 015fe10a23ea5b919a3fda6e7da2c176517ae75d
+          PATCH_PLUGIN_SOURCE_COMMIT: 7bdf4324e1ad394cd33f8b77e1c166b5257bbbd5
+          PROTOBUF_PLUGIN_SOURCE_COMMIT: 4d2ccc9d92a7571264ede97f02376c5040bb7894
         run: |
           set -Eeuo pipefail
-          [[ -s "$ATTESTATION_BUNDLE" ]] || { echo 'GitHub provenance bundle is missing or empty.' >&2; exit 1; }
-          cp -- "$ATTESTATION_BUNDLE" .work/output/revanced-patches-6.1.0.rvp.sigstore.json
-          test -s .work/output/revanced-patches-6.1.0.rvp.sigstore.json
+          rvp=.work/output/revanced-patches-6.1.0.rvp
+          predicate="$RUNNER_TEMP/revanced-patches-slsa-provenance-v1.json"
+          bundle=.work/output/revanced-patches-6.1.0.rvp.sigstore.json
+          python3 - "$predicate" <<'PY'
+          import json, os, pathlib, sys
+          repo = os.environ["GITHUB_REPOSITORY"]
+          predicate = {
+              "buildDefinition": {
+                  "buildType": "https://actions.github.io/buildtypes/workflow/v1",
+                  "externalParameters": {
+                      "workflow": {
+                          "ref": os.environ["GITHUB_REF"],
+                          "repository": "https://github.com/" + repo,
+                          "path": ".github/workflows/build-patches.yml",
+                      }
+                  },
+                  "resolvedDependencies": [
+                      {
+                          "uri": "git+https://github.com/" + repo + "@" + os.environ["GITHUB_REF"],
+                          "digest": {"gitCommit": os.environ["GITHUB_SHA"]},
+                      },
+                      {
+                          "uri": "git+https://gitlab.com/revanced/revanced-patches.git",
+                          "digest": {"gitCommit": os.environ["PATCHES_SOURCE_COMMIT"]},
+                      },
+                      {
+                          "uri": "git+https://github.com/ReVanced/revanced-patches-gradle-plugin.git",
+                          "digest": {"gitCommit": os.environ["PATCH_PLUGIN_SOURCE_COMMIT"]},
+                      },
+                      {
+                          "uri": "git+https://github.com/ReVanced/protobuf-gradle-plugin.git",
+                          "digest": {"gitCommit": os.environ["PROTOBUF_PLUGIN_SOURCE_COMMIT"]},
+                      },
+                  ],
+              },
+              "runDetails": {
+                  "builder": {"id": "https://github.com/actions/runner/github-hosted"}
+              },
+          }
+          pathlib.Path(sys.argv[1]).write_text(
+              json.dumps(predicate, sort_keys=True, separators=(",", ":")) + "\\n",
+              encoding="utf-8",
+          )
+          PY
+          cosign attest-blob --yes \\
+            --predicate "$predicate" \\
+            --type slsaprovenance1 \\
+            --bundle "$bundle" \\
+            "$rvp"
+          cosign verify-blob-attestation \\
+            --bundle "$bundle" \\
+            --type slsaprovenance1 \\
+            --certificate-identity "https://github.com/$GITHUB_REPOSITORY/.github/workflows/build-patches.yml@$GITHUB_REF" \\
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com \\
+            --certificate-github-workflow-repository "$GITHUB_REPOSITORY" \\
+            --certificate-github-workflow-ref "$GITHUB_REF" \\
+            --certificate-github-workflow-sha "$GITHUB_SHA" \\
+            --certificate-github-workflow-trigger "$GITHUB_EVENT_NAME" \\
+            "$rvp"
 
       - name: Verify signature and provenance with official ReVanced CLI
         shell: bash
