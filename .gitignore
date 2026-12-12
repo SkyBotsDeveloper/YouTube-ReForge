@@ -1,9 +1,12 @@
 # Local Android/Gradle outputs
 .gradle/
+.work/
 **/build/
 local.properties
 output/
 artifacts/
+inputs/
+branding/youtube-reforge.png
 
 # Signing material and credentials
 *.jks
@@ -23,3 +26,4 @@ artifacts/
 *.iml
 Thumbs.db
 Desktop.ini
+

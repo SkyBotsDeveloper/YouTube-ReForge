@@ -1,0 +1,87 @@
+#!/usr/bin/env python3
+"""Generate the original, non-Google YouTube ReForge launcher icon."""
+
+from __future__ import annotations
+
+import argparse
+import math
+import struct
+import zlib
+from pathlib import Path
+
+
+SIZE = 512
+GLYPH = (
+    "11110",
+    "10001",
+    "10001",
+    "11110",
+    "10100",
+    "10010",
+    "10001",
+)
+
+
+def chunk(kind: bytes, data: bytes) -> bytes:
+    return struct.pack(">I", len(data)) + kind + data + struct.pack(">I", zlib.crc32(kind + data) & 0xFFFFFFFF)
+
+
+def inside_rounded_square(x: int, y: int, inset: int, radius: int) -> bool:
+    left, top, right, bottom = inset, inset, SIZE - inset - 1, SIZE - inset - 1
+    cx = left + radius if x < left + radius else right - radius if x > right - radius else x
+    cy = top + radius if y < top + radius else bottom - radius if y > bottom - radius else y
+    return (x - cx) ** 2 + (y - cy) ** 2 <= radius**2
+
+
+def generate() -> bytes:
+    pixels = bytearray(SIZE * SIZE * 4)
+    glyph_scale = 48
+    glyph_width = 5 * glyph_scale
+    glyph_height = 7 * glyph_scale
+    glyph_left = (SIZE - glyph_width) // 2
+    glyph_top = (SIZE - glyph_height) // 2 + 10
+
+    for y in range(SIZE):
+        for x in range(SIZE):
+            offset = (y * SIZE + x) * 4
+            if not inside_rounded_square(x, y, 8, 92):
+                continue
+
+            blend = y / (SIZE - 1)
+            color = [int(22 + (8 - 22) * blend), int(117 + (50 - 117) * blend), int(196 + (102 - 196) * blend)]
+
+            # Soft forge glow behind the letter.
+            glow_distance = math.hypot(x - 360, y - 128)
+            glow = max(0.0, 1.0 - glow_distance / 330.0) * 0.22
+            color = [min(255, round(c + glow * g)) for c, g in zip(color, (90, 180, 150))]
+
+            relative_x = x - glyph_left
+            relative_y = y - glyph_top
+            if relative_x >= 0 and relative_y >= 0:
+                cell_x, cell_y = relative_x // glyph_scale, relative_y // glyph_scale
+                if cell_y < 7 and cell_x < 5 and GLYPH[cell_y][cell_x] == "1":
+                    color = [241, 248, 255]
+
+            # Three small sparks make the mark distinct at launcher scale.
+            for sx, sy, radius in ((365, 118, 9), (405, 158, 6), (358, 185, 5)):
+                if abs(x - sx) + abs(y - sy) <= radius:
+                    color = [255, 210, 102]
+
+            pixels[offset : offset + 4] = bytes((*color, 255))
+
+    scanlines = b"".join(b"\x00" + pixels[y * SIZE * 4 : (y + 1) * SIZE * 4] for y in range(SIZE))
+    return b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">2I5B", SIZE, SIZE, 8, 6, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(scanlines, 9)) + chunk(b"IEND", b"")
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--output", type=Path, default=Path(__file__).with_name("youtube-reforge.png"))
+    args = parser.parse_args()
+    args.output.parent.mkdir(parents=True, exist_ok=True)
+    args.output.write_bytes(generate())
+    print(f"Generated {args.output} ({SIZE}x{SIZE} RGBA)")
+
+
+if __name__ == "__main__":
+    main()
+

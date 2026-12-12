@@ -1,0 +1,177 @@
+name: Patch and sign private YouTube ReForge APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      youtube_source_release:
+        description: Private release tag containing the owner-acquired original youtube.apk
+        required: true
+        type: string
+      patch_build_run_id:
+        description: Successful source-build run ID with a signed-and-verified RVP artifact
+        required: true
+        type: string
+      google_certificate_sha256:
+        description: Independently verified Google Play YouTube signer certificate SHA-256
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: reforge-youtube-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  patch:
+    name: Verify inputs and patch without release keys
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - name: Check out pinned ReForge tooling
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Java 17
+        uses: actions/setup-java@77dd5b2ce225ea11469928ac317850245a74ae78 # v6.2.0
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Install only required Android Build Tools
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          sdk_root="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
+          [[ -n "$sdk_root" ]] || { echo 'Android command-line tools are missing from the runner.' >&2; exit 1; }
+          sdkmanager="$(find "$sdk_root/cmdline-tools" -type f -name sdkmanager -path '*/bin/sdkmanager' -print -quit 2>/dev/null || true)"
+          [[ -x "$sdkmanager" ]] || { echo 'sdkmanager is unavailable on this runner.' >&2; exit 1; }
+          yes | "$sdkmanager" --sdk_root="$sdk_root" --licenses >/dev/null
+          "$sdkmanager" --sdk_root="$sdk_root" 'build-tools;36.0.0'
+          echo "$sdk_root/build-tools/36.0.0" >> "$GITHUB_PATH"
+
+      - name: Download authorized private source APK
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SOURCE_RELEASE: ${{ inputs.youtube_source_release }}
+        run: |
+          set -Eeuo pipefail
+          mkdir -p inputs
+          gh release download "$SOURCE_RELEASE" --repo "$GITHUB_REPOSITORY" \
+            --pattern youtube.apk --dir inputs
+          test -s inputs/youtube.apk
+
+      - name: Download the selected signed RVP build artifact
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: revanced-patches-${{ inputs.patch_build_run_id }}-signed-and-verified
+          repository: ${{ github.repository }}
+          run-id: ${{ inputs.patch_build_run_id }}
+          github-token: ${{ github.token }}
+          path: inputs/trusted-rvp
+
+      - name: Download and verify official ReVanced CLI 6.0.0
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          cli="$RUNNER_TEMP/revanced-cli-6.0.0-all.jar"
+          curl --fail --location --silent --show-error \
+            'https://github.com/ReVanced/revanced-cli/releases/download/v6.0.0/revanced-cli-6.0.0-all.jar' \
+            --output "$cli"
+          printf '%s  %s\n' \
+            'c25549bc17d59d2eb94fa5f86e60e9b77a02772ca88f7050f8f1276f923a9958' "$cli" | sha256sum --check
+          java -jar "$cli" --version
+
+      - name: Patch with upstream defaults and the ReForge profile
+        shell: bash
+        env:
+          REFORGE_CLI_JAR: ${{ runner.temp }}/revanced-cli-6.0.0-all.jar
+          REFORGE_PATCH_BUNDLE_DIR: ${{ github.workspace }}/inputs/trusted-rvp
+          REFORGE_YOUTUBE_CERT_SHA256: ${{ inputs.google_certificate_sha256 }}
+          REFORGE_STAGE_APK_OUTPUT: ${{ github.workspace }}/output/youtube-reforge-stage.apk
+        run: |
+          set -Eeuo pipefail
+          bash scripts/patch-youtube.sh "$GITHUB_WORKSPACE/inputs/youtube.apk"
+
+      - name: Upload short-lived patch-stage artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: youtube-reforge-stage-${{ github.run_id }}
+          path: |
+            output/youtube-reforge-stage.apk
+            output/youtube-reforge-stage.apk.provenance.json
+            output/youtube-reforge-stage.apk.patch.log
+          if-no-files-found: error
+          retention-days: 1
+
+  sign_release:
+    name: Sign validated patch output with persistent release key
+    needs: patch
+    if: github.ref == 'refs/heads/main' && needs.patch.result == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - name: Check out signing verifier
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Install only required Android Build Tools
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          sdk_root="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-}}"
+          [[ -n "$sdk_root" ]] || { echo 'Android command-line tools are missing from the runner.' >&2; exit 1; }
+          sdkmanager="$(find "$sdk_root/cmdline-tools" -type f -name sdkmanager -path '*/bin/sdkmanager' -print -quit 2>/dev/null || true)"
+          [[ -x "$sdkmanager" ]] || { echo 'sdkmanager is unavailable on this runner.' >&2; exit 1; }
+          yes | "$sdkmanager" --sdk_root="$sdk_root" --licenses >/dev/null
+          "$sdkmanager" --sdk_root="$sdk_root" 'build-tools;36.0.0'
+          echo "$sdk_root/build-tools/36.0.0" >> "$GITHUB_PATH"
+
+      - name: Download validated patch-stage artifact
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: youtube-reforge-stage-${{ github.run_id }}
+          path: .work/stage
+
+      - name: Materialize protected v2 keystore in runner temp
+        shell: bash
+        env:
+          KEYSTORE_BASE64: ${{ secrets.REFORGE_ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          set -Eeuo pipefail
+          : "${KEYSTORE_BASE64:?Configure REFORGE_ANDROID_KEYSTORE_BASE64 with the owner provisioning script}"
+          mkdir -m 700 "$RUNNER_TEMP/reforge-release-key"
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/reforge-release-key/release-v2.p12"
+          chmod 600 "$RUNNER_TEMP/reforge-release-key/release-v2.p12"
+          unset KEYSTORE_BASE64
+
+      - name: Sign and verify using the persistent v2 identity
+        shell: bash
+        env:
+          REFORGE_ANDROID_KEYSTORE: ${{ runner.temp }}/reforge-release-key/release-v2.p12
+          REFORGE_ANDROID_KEYSTORE_PASSWORD: ${{ secrets.REFORGE_ANDROID_KEYSTORE_PASSWORD }}
+          REFORGE_STAGE_PROVENANCE: ${{ github.workspace }}/.work/stage/youtube-reforge-stage.apk.provenance.json
+          REFORGE_APK_OUTPUT: ${{ github.workspace }}/output/youtube-reforge.apk
+        run: |
+          set -Eeuo pipefail
+          : "${REFORGE_ANDROID_KEYSTORE_PASSWORD:?Configure REFORGE_ANDROID_KEYSTORE_PASSWORD through the owner provisioning script}"
+          bash scripts/sign-youtube-apk.sh "$GITHUB_WORKSPACE/.work/stage/youtube-reforge-stage.apk"
+
+      - name: Upload private signed release artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: youtube-reforge-${{ github.run_id }}-signed
+          path: |
+            output/youtube-reforge.apk
+            output/youtube-reforge.apk.provenance.json
+            output/youtube-reforge.apk.patch.log
+          if-no-files-found: error
+          retention-days: 30
+

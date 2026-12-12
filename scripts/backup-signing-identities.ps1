@@ -292,3 +292,4 @@ finally {
         Remove-Item -LiteralPath $temporaryPath -Force
     }
 }
+

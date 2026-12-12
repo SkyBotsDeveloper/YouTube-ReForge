@@ -11,6 +11,13 @@
 - `scripts/backup-signing-identities.ps1` creates an authenticated AES-256-GCM encrypted offline backup using PBKDF2-HMAC-SHA512 (600,000 iterations), then decrypts and hashes the result in memory before publishing the file. `scripts/restore-signing-backup.ps1` authenticates before extracting into a new directory restricted to the current user and SYSTEM. Syntax, a disposable cryptographic round trip, and ciphertext tamper rejection passed. No removable drive was available to back up or restore the actual identities, so they remain unbacked-up.
 - The CLI verification bypass option is prohibited by project policy and is not used.
 
+## Release and updater implementation added
+
+- `config/release-profile.json` pins official stable Patches `6.1.0`, source commit `015fe10a23ea5b919a3fda6e7da2c176517ae75d`, YouTube `20.40.45`, intended package `app.youtube.reforge`, app name `YouTube ReForge`, and the explicit GmsCore/custom-branding/package-name patches. It explicitly disables every safety-sensitive exclusion listed in the feature matrix; other patches retain upstream defaults.
+- `scripts/patch-youtube.sh` verifies the pinned CLI digest, PGP signer fingerprint, signed bundle checksums, official CLI PGP+Sigstore verification, source APK Google certificate supplied from an independent Play verification, package/version/manifest, and preservation of native libraries. It rejects split APK input instead of silently dropping components. It outputs a temporary-signed patch stage without access to release keys. `scripts/sign-youtube-apk.sh` separately verifies stage provenance and signs with the existing v2 keystore through `apksigner`'s environment-passphrase interface. The two-job private workflow follows the same separation. No source APK, trusted signed RVP, or release output currently exists, so the pipeline has not run end-to-end.
+- `updater/core` now contains strict canonical metadata parsing, P-256/SHA-256 verification, package/certificate/version/SDK/ABI/HTTPS-host checks, no-redirect metadata fetching, and bounded hash-verified APK downloads. The checked-in public key is the public half of the existing v2 key and is pinned by its recorded SHA-256. `scripts/sign-update-metadata.ps1` uses the DPAPI-protected existing key and verifies the resulting signature; it neither exports nor replaces private material.
+- `updater/android` contains an API 28+ package/signature/ABI verification and `PackageInstaller` handoff adapter that checks the OS install-source permission and explicitly requires user action on Android 12+. Its manifest fragment declares the permission and a non-exported status receiver. It is not part of an app module; a cloud compile check is configured but has not run. No update hostname, APK, signing backup, Android release secret, or user-facing updater integration exists.
+
 ## Required release controls
 
 1. Accept only a genuine, unmodified YouTube APK acquired through an authorized route. Verify the expected package, Google publisher certificate, hash, manifest, and architectures before patching.
@@ -22,3 +29,4 @@
 7. Restrict workflow permissions; actions are pinned to immutable revisions. Keep build artifacts private and short-lived. Never embed GitHub credentials in an APK.
 
 These controls are incomplete. A checksum from the workflow is an integrity hint, not a publisher signature. Until the independent trust requirements are configured and verified, no locally built RVP or APK is suitable for patching or installation. No private key or passphrase is in Git.
+

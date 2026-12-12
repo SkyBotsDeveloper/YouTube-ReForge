@@ -1,0 +1,78 @@
+package app.youtube.reforge.updater;
+
+import javax.net.ssl.HttpsURLConnection;
+import java.io.BufferedInputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.net.URL;
+import java.nio.file.AtomicMoveNotSupportedException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.nio.file.StandardOpenOption;
+import java.security.MessageDigest;
+import java.util.Locale;
+
+/** Downloads one already-authenticated release; refuses redirects and partial artifacts. */
+public final class VerifiedReleaseDownloader {
+    private VerifiedReleaseDownloader() { }
+
+    public static Path download(ReleaseVerifier.VerifiedRelease release, Path destination) throws IOException {
+        ReleaseMetadata metadata = release.getMetadata();
+        Path parent = destination.toAbsolutePath().getParent();
+        if (parent == null || !Files.isDirectory(parent)) throw new IOException("Update destination directory does not exist.");
+        if (Files.exists(destination)) throw new IOException("Refusing to overwrite an existing update file.");
+        Path part = Files.createTempFile(parent, ".ytr-download-", ".part");
+        HttpsURLConnection connection = null;
+        boolean committed = false;
+        try {
+            connection = (HttpsURLConnection) new URL(metadata.getApkUri().toASCIIString()).openConnection();
+            connection.setInstanceFollowRedirects(false);
+            connection.setConnectTimeout(15000);
+            connection.setReadTimeout(30000);
+            connection.setRequestMethod("GET");
+            connection.setRequestProperty("Accept", "application/vnd.android.package-archive");
+            connection.setRequestProperty("User-Agent", "YouTube-ReForge-Updater/1");
+            int status = connection.getResponseCode();
+            if (status != HttpsURLConnection.HTTP_OK) throw new IOException("Update server returned HTTP " + status + "; redirects are not followed.");
+            long declaredLength = connection.getContentLengthLong();
+            if (declaredLength >= 0 && declaredLength != metadata.getApkSize()) throw new IOException("Update content length does not match signed metadata.");
+            MessageDigest digest;
+            try { digest = MessageDigest.getInstance("SHA-256"); }
+            catch (Exception ex) { throw new IOException("SHA-256 is unavailable.", ex); }
+            long written = 0;
+            byte[] buffer = new byte[65536];
+            try (InputStream in = new BufferedInputStream(connection.getInputStream());
+                 OutputStream out = Files.newOutputStream(part, StandardOpenOption.WRITE, StandardOpenOption.TRUNCATE_EXISTING)) {
+                int count;
+                while ((count = in.read(buffer)) != -1) {
+                    written += count;
+                    if (written > metadata.getApkSize()) throw new IOException("Update download exceeded its signed length.");
+                    digest.update(buffer, 0, count);
+                    out.write(buffer, 0, count);
+                }
+            }
+            if (written != metadata.getApkSize()) throw new IOException("Update download was incomplete.");
+            String actualHash = toHex(digest.digest());
+            if (!MessageDigest.isEqual(actualHash.getBytes(java.nio.charset.StandardCharsets.US_ASCII),
+                    metadata.getApkSha256().toLowerCase(Locale.ROOT).getBytes(java.nio.charset.StandardCharsets.US_ASCII))) {
+                throw new IOException("Update APK SHA-256 does not match signed metadata.");
+            }
+            try { Files.move(part, destination, StandardCopyOption.ATOMIC_MOVE); }
+            catch (AtomicMoveNotSupportedException ex) { Files.move(part, destination); }
+            committed = true;
+            return destination;
+        } finally {
+            if (connection != null) connection.disconnect();
+            if (!committed) Files.deleteIfExists(part);
+        }
+    }
+
+    private static String toHex(byte[] bytes) {
+        StringBuilder out = new StringBuilder(bytes.length * 2);
+        for (byte value : bytes) out.append(String.format(Locale.ROOT, "%02x", value & 0xff));
+        return out.toString();
+    }
+}
+

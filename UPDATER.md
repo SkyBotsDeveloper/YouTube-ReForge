@@ -1,22 +1,24 @@
-# Updater
+# Update system
 
-## Status: not implemented
+## Implemented source
 
-There is no YouTube ReForge APK and no updater code. The workflow currently builds a patch bundle only; it does not patch, sign, publish, or install an APK. A separate encrypted P-256 metadata signing identity has been generated locally, but it is not backed up or integrated.
+The dependency-free update core is in `updater/core`. It parses a strict canonical ASCII release manifest and verifies its detached P-256/SHA-256 signature against the checked-in public half of the existing v2 update identity. The trust-anchor file SHA-256 is `34541543857F9753C247F447973D965F2324F5174685C29F44CEE1E73C6ACED9`; the private key remains only in `.secrets`.
 
-## Required architecture
+Before accepting an update, the core checks the stable channel, exact package, pinned ReForge APK certificate, increasing `versionCode`, Android 9+ client policy plus the actual APK `minSdk`, device ABI, future timestamps, and an explicit HTTPS hostname allowlist. It fetches metadata and APKs without credentials, cookies, or redirects; the APK downloader checks signed length and SHA-256, writes a temporary file, then atomically publishes it. `scripts/create-release-metadata.py` derives metadata from a release-signed APK; `scripts/sign-update-metadata.ps1` signs those exact bytes using the existing DPAPI-protected v2 key, refuses overwrite, and verifies the detached signature before publishing it.
 
-The eventual Android updater must run inside the ReForge package and use Android-supported scheduled work, HTTPS, authenticated release metadata, and the package installer. It must verify a detached metadata signature, download length and SHA-256, target package, the stable ReForge APK signing certificate, version and anti-downgrade, minimum Android SDK, architecture, channel, and release notes before preparing installation. It must support manual checks, stable updates, Wi-Fi-only downloads, retry/resume, progress, insufficient storage, and temporary-file cleanup without requesting account credentials or embedding a private GitHub token.
+An Android API 28+ installer adapter rechecks package, version, APK digest, signer certificate and ABI, checks Android's unknown-source install permission, then uses `PackageInstaller` and forwards Android's pending-user-action intent. On Android 12 and newer it explicitly requires user action. The final installation remains under Android's normal user approval flow.
 
-The APK distribution endpoint must permit the installed updater to retrieve updates through a user-authorized mechanism. A private GitHub repository's artifacts are not anonymous hosting; using it requires a client authorization flow and must not embed a PAT or other private credential. Modified proprietary YouTube APKs will not be published publicly by this project.
+## Not integrated or operational
 
-## Current blockers
+There is still no Android app module or built APK into which this source can be integrated. A cloud-only API compile check is configured but has not yet run. There is no signed release, metadata instance, approved update hostname, hosting authorization, scheduled/manual UI, progress UI, retry policy, or Wi-Fi preference. This code is a tested security core and an uncompiled Android adapter, not a working in-app updater. No GitHub credential is embedded.
 
-- No source APK or release APK has been produced.
-- A persistent Android RSA-3072 release key and separate encrypted ECDSA P-256 metadata key now exist locally; neither has an offline backup or CI configuration.
-- No legally authorized release-hosting endpoint is configured.
-- The selected ReVanced stable patches only support YouTube through 20.40.45; no compatible current YouTube APK is available in this workspace.
-- PGP and build-attestation verification for the locally built RVP is not configured. The local v2 signer passed key export/import and signature checks, but GitHub Actions secrets await CLI reauthentication.
+Private GitHub Actions artifacts and releases require authentication and are not a no-credential updater endpoint. The owner must choose an authorized HTTPS host and compile that exact hostname into the client policy before signing release metadata for it. Modified YouTube APKs must not be publicly distributed.
 
-Do not describe update checks or delivery as operational until these pieces are implemented, signed, and validated. Android must remain responsible for the final user-confirmed install when policy requires it.
+## Metadata format
+
+The signed payload has a fixed LF-only field order: schema, channel, packageName, versionName, versionCode, actual minSdk, sorted ABI list, APK certificate SHA-256, HTTPS APK URL, byte length, APK SHA-256, and UTC publication time. The detached signature is base64-encoded DER ECDSA. Fields, ordering, ASCII encoding, sizes, and URL authority are checked before installation.
+
+## Validation status
+
+Pure-Java verifier/downloader sources compile on the existing JDK 17. Lightweight self-checks accept a valid in-memory ECDSA signature and reject payload tampering, package mismatch, replay/downgrade, unsupported ABI, disallowed host, Android 8 policy, and noncanonical fields. The test also verifies that the checked-in public trust anchor matches the existing v2 identity. The Android adapter, network transport against the owner's real host, key-backed release signing, and Android runtime remain untested.
 

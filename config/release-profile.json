@@ -1,0 +1,40 @@
+{
+  "schema": "youtube-reforge-patch-profile/v1",
+  "upstream": {
+    "repository": "https://gitlab.com/revanced/revanced-patches",
+    "version": "6.1.0",
+    "commit": "015fe10a23ea5b919a3fda6e7da2c176517ae75d",
+    "supportedYoutubeVersion": "20.40.45"
+  },
+  "application": {
+    "sourcePackage": "com.google.android.youtube",
+    "packageName": "app.youtube.reforge",
+    "applicationName": "YouTube ReForge",
+    "icon": "branding/generate_icon.py"
+  },
+  "explicitlyEnabled": [
+    "Change package name",
+    "Custom branding",
+    "GmsCore support"
+  ],
+  "explicitlyDisabled": [
+    "Disable Pairip license check",
+    "Export all activities",
+    "Spoof build info",
+    "Spoof SIM provider",
+    "Spoof Wi-Fi connection",
+    "Custom network security",
+    "Enable Android debugging",
+    "Export internal data documents provider",
+    "Override certificate pinning",
+    "Disable Play Integrity",
+    "Spoof Play Age Signals",
+    "Remove screen capture restriction",
+    "Enable ROM signature spoofing",
+    "Spoof keystore security level",
+    "Spoof root of trust",
+    "Set target SDK version 34"
+  ],
+  "selectionPolicy": "Use upstream default-enabled stable patches, explicitly enable the three identity/GmsCore patches above, and explicitly disable the excluded safety-sensitive universal/shared patches. Leave upstream use=false patches disabled. Let official CLI version fingerprints and dependencies reject non-matches."
+}
+
