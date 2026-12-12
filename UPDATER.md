@@ -10,7 +10,7 @@ An Android API 28+ installer adapter rechecks package, version, APK digest, sign
 
 ## Not integrated or operational
 
-There is still no Android app module or built APK into which this source can be integrated. A cloud-only API compile check is configured but has not yet run. There is no signed release, metadata instance, approved update hostname, hosting authorization, scheduled/manual UI, progress UI, retry policy, or Wi-Fi preference. This code is a tested security core and an uncompiled Android adapter, not a working in-app updater. No GitHub credential is embedded.
+There is still no Android app module or built APK into which this source can be integrated. GitHub Actions compiles the Android adapter against API 34, but does not build an APK. There is no signed release, metadata instance, approved update hostname, hosting authorization, scheduled/manual UI, progress UI, retry policy, or Wi-Fi preference. This is a compiled adapter and tested security core, not a working in-app updater. No GitHub credential is embedded.
 
 Private GitHub Actions artifacts and releases require authentication and are not a no-credential updater endpoint. The owner must choose an authorized HTTPS host and compile that exact hostname into the client policy before signing release metadata for it. Modified YouTube APKs must not be publicly distributed.
 
@@ -20,5 +20,5 @@ The signed payload has a fixed LF-only field order: schema, channel, packageName
 
 ## Validation status
 
-Pure-Java verifier/downloader sources compile on the existing JDK 17. Lightweight self-checks accept a valid in-memory ECDSA signature and reject payload tampering, package mismatch, replay/downgrade, unsupported ABI, disallowed host, Android 8 policy, and noncanonical fields. The test also verifies that the checked-in public trust anchor matches the existing v2 identity. The Android adapter, network transport against the owner's real host, key-backed release signing, and Android runtime remain untested.
+Pure-Java verifier/downloader sources compile on JDK 17. Lightweight self-checks accept a valid in-memory ECDSA signature and reject payload tampering, package mismatch, replay/downgrade, unsupported ABI, disallowed host, Android 8 policy, and noncanonical fields. The test also verifies that the checked-in public trust anchor matches the existing v2 key by its DER fingerprint. The Android adapter compiled against Android API 34 in CI; transport against the owner's real host, key-backed release signing, app integration, and Android runtime remain untested.
 

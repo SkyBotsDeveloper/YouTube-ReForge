@@ -18,7 +18,7 @@ No ReForge APK has been built. Android 9 / API 28 and newer remain requested tar
 | ARM32, x86, x86_64 | Unverified; no source APK or output exists to inspect. |
 | Phones/tablets/manufacturers | Unverified. Form-factor patches exist but do not prove device behavior. |
 | Google account | The catalog includes GmsCore support. Login, notifications, account switching, history, and Google-service compatibility are untested. |
-| ReForge update client | Pure Java metadata/signature/download core compiles on JDK 17; Android API 28+ PackageInstaller adapter and manifest fragment are implemented. A cloud compile check is configured, but the adapter has not yet been compiled or integrated into an app module. |
+| ReForge update client | Pure Java metadata/signature/download core compiles on JDK 17; Android API 28+ PackageInstaller adapter and manifest fragment passed a `javac` compile against Android API 34 in GitHub Actions. They are not integrated into an app module or runtime-tested. |
 | Universal device compatibility | Not claimed. Package version, Android APIs, device services, architecture, and vendor background restrictions vary. |
 
 Once an authorized original APK and trusted patch bundle are available, compatibility must be derived from the APK's manifest and native libraries, the official CLI's patch match report, the patched manifest, and the output artifact. A low `minSdkVersion` or one successful build cannot establish universal support.
