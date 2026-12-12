@@ -202,24 +202,24 @@ jobs:
               },
           }
           pathlib.Path(sys.argv[1]).write_text(
-              json.dumps(predicate, sort_keys=True, separators=(",", ":")) + "\\n",
+              json.dumps(predicate, sort_keys=True, separators=(",", ":")) + "\n",
               encoding="utf-8",
           )
           PY
-          cosign attest-blob --yes \\
-            --predicate "$predicate" \\
-            --type slsaprovenance1 \\
-            --bundle "$bundle" \\
+          cosign attest-blob --yes \
+            --predicate "$predicate" \
+            --type slsaprovenance1 \
+            --bundle "$bundle" \
             "$rvp"
-          cosign verify-blob-attestation \\
-            --bundle "$bundle" \\
-            --type slsaprovenance1 \\
-            --certificate-identity "https://github.com/$GITHUB_REPOSITORY/.github/workflows/build-patches.yml@$GITHUB_REF" \\
-            --certificate-oidc-issuer https://token.actions.githubusercontent.com \\
-            --certificate-github-workflow-repository "$GITHUB_REPOSITORY" \\
-            --certificate-github-workflow-ref "$GITHUB_REF" \\
-            --certificate-github-workflow-sha "$GITHUB_SHA" \\
-            --certificate-github-workflow-trigger "$GITHUB_EVENT_NAME" \\
+          cosign verify-blob-attestation \
+            --bundle "$bundle" \
+            --type slsaprovenance1 \
+            --certificate-identity "https://github.com/$GITHUB_REPOSITORY/.github/workflows/build-patches.yml@$GITHUB_REF" \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+            --certificate-github-workflow-repository "$GITHUB_REPOSITORY" \
+            --certificate-github-workflow-ref "$GITHUB_REF" \
+            --certificate-github-workflow-sha "$GITHUB_SHA" \
+            --certificate-github-workflow-trigger "$GITHUB_EVENT_NAME" \
             "$rvp"
 
       - name: Verify signature and provenance with official ReVanced CLI
