@@ -194,10 +194,12 @@ the 64-character value plus one trailing carriage return. The repository workflo
 adds that CR to its temporary passphrase file. The recovery-passphrases directory
 stores the 64-character base value.
 
-To restore, decrypt the YTRBACKUP1 file with its recovery phrase, extract the ZIP,
-restore the encrypted private files and public trust material, and retrieve each key
-password from recovery-passphrases. The Android app release key is PKCS#12; the
-update metadata key is a separately encrypted P-256 PEM file.
+To restore, run scripts/restore-signing-backup.ps1 with this .ytrbackup file and a
+new destination directory. The script authenticates before extracting and restricts
+the restored directory to the current user and SYSTEM. The recovery-passphrases
+directory contains plaintext passwords after restoration; protect them before moving
+the encrypted private files and public trust material into .secrets. The Android app
+release key is PKCS#12; the update metadata key is a separately encrypted P-256 PEM.
 "@
     $noteBytes = [Text.Encoding]::UTF8.GetBytes($restoreNote)
     try { Add-ZipBytes $archive 'README-restore.txt' $noteBytes }

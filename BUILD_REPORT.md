@@ -19,7 +19,7 @@ Morphe, Anddea/RVX, LibreTube, and NewPipe were investigated. Morphe covers newe
 | Private GitHub repository | `SkyBotsDeveloper/YouTube-ReForge`, default branch `main`; repository remains private. |
 | Initial D: free space | 174.85 GB reported during the original inspection. |
 | Current D: free space | 174.85 GB after removing the verified project-generated `.work` directory (3.63 GiB). |
-| Local project size | 0.20 MiB across 61 files, including ignored local signing material; no APK is present. |
+| Local project size | About 0.21 MiB across 63 files, including ignored local signing material; no APK is present. |
 | Java | Temurin OpenJDK 17.0.20, reused. |
 | Gradle | Pinned 9.3.1 was staged under ignored `.work` for diagnosis, SHA-256 verified, then removed. |
 | Android SDK junction | `C:\Users\strad\AppData\Local\Android\Sdk` points to missing `D:\CDriveRelocated\AndroidSDK`. It was inspected and not modified. |
@@ -46,7 +46,7 @@ The 3.63 GiB `.work` footprint was removed after the cloud build. Current projec
 - The initial local signing files were preserved, but their DPAPI passphrase blobs do not decrypt in the current Windows account context and are not used. A separately named v2 identity set was generated without overwriting them. The persistent RSA-3072 OpenPGP signer fingerprint is `B90DCF91EB8F1B0C46952F58D92D60A005F68783`. Its encrypted private-key export imported into a clean GPG home and passed detached-sign and verification checks. Git-for-Windows GPG preserved the CR from Windows CRLF loopback input as part of the passphrase; the cloud workflow now writes that same trailing CR to its temporary passphrase file. A local passphrase-file sign/verify check passed.
 - The v2 Android release key is a persistent RSA-3072 PKCS#12 `PrivateKeyEntry`, alias `youtube-reforge-release-v2`, certificate SHA-256 `812667ABD96451D0D4C635706F290F08163242E298C34AF8BD30F1E7B0152780`. The separate metadata key is encrypted ECDSA P-256; public PEM SHA-256 `34541543857F9753C247F447973D965F2324F5174685C29F44CEE1E73C6ACED9`. All three v2 passphrases are raw binary Windows CurrentUser DPAPI blobs and passed a write/read/decrypt equality check. The protected `.secrets` root ACL grants access only to the current Windows user and SYSTEM, and child key files inherit it.
 - No removable/offline backup target is available. The v2 keys are not considered backed up. Earlier signer files remain preserved and are not used by the release pipeline.
-- Added `scripts/backup-signing-identities.ps1`. It requires a new destination on a ready removable drive, checks the protected `.secrets` ACL, encrypts the v2 private identities and their recovery passphrases with PBKDF2-HMAC-SHA512 (600,000 iterations) and AES-256-GCM, verifies an authenticated decrypt-and-SHA-256 round trip in memory, and refuses to overwrite. The script passed PowerShell parsing; disposable cryptographic round-trip and tamper-rejection checks passed. It has not been run on the real identities because no removable backup drive is available, so it is not evidence that the keys are backed up.
+- Added `scripts/backup-signing-identities.ps1` and `scripts/restore-signing-backup.ps1`. The creator requires a new destination on a ready removable drive, checks the protected `.secrets` ACL, encrypts the v2 private identities and their recovery passphrases with PBKDF2-HMAC-SHA512 (600,000 iterations) and AES-256-GCM, verifies an authenticated decrypt-and-SHA-256 round trip in memory, and refuses to overwrite. The restore script authenticates the archive before extracting to a new directory with current-user+SYSTEM-only ACLs. Both scripts passed PowerShell parsing; disposable cryptographic round-trip and tamper-rejection checks passed. The creator has not been run on the real identities because no removable backup drive is available, so the keys are not backed up.
 - Added a weekly GitLab `main` drift workflow. It reports changes for human review and does not execute/promote unreviewed upstream code.
 
 ## Deliverables and checks
@@ -70,10 +70,12 @@ The 3.63 GiB `.work` footprint was removed after the cloud build. Current projec
 
 ## Next required owner actions
 
-The private repository is readable through the connected GitHub integration, but that connector cannot write Actions secrets. The remaining owner actions are:
+The private repository is readable and writable through the connected GitHub integration, but that connector cannot write Actions secrets. The remaining owner actions are:
 
 1. Obtain YouTube through Google Play on an authorized device and provide its unmodified APK at `inputs\youtube.apk`. It must match the stable source's YouTube 20.40.45 target and pass Google certificate, integrity, manifest, architecture, and official patcher fingerprint checks. This PC has no authorized Play Store session/device to automate acquisition.
 2. Reauthenticate GitHub CLI once, then run `pwsh -NoProfile -File D:\YouTube-ReForge\scripts\configure-github-rvp-signing-secrets.ps1`. It provisions the local v2 encrypted PGP key/passphrase and public fingerprint; it refuses to overwrite existing settings.
 3. Connect an offline removable drive and run `pwsh -NoProfile -File D:\YouTube-ReForge\scripts\backup-signing-identities.ps1 -Destination X:\YouTube-ReForge\reforge-signing-backup.ytrbackup` (replace `X:` with that drive). Retain the encryption recovery phrase separately from the drive. Then choose/authorize private update hosting; a private GitHub release requires an app authorization mechanism and no repository credential may be embedded in the APK.
 
 Until the compatible APK, trusted RVP, CI signing configuration, and offline key backup exist, the completed result remains the pinned source inventory/build pipeline and local signing identities—not an installable app. No private key or passphrase has been committed or included in a public release.
+
+After creating a backup, the owner can restore it with `scripts/restore-signing-backup.ps1` into a new directory. That directory contains plaintext recovery-passphrase files, so its ACL must be retained and the files protected again before restoring them into `.secrets`.
