@@ -286,6 +286,10 @@ aapt dump badging "$WORK/patched-stage.apk" >"$WORK/output-badging.txt"
 grep -Fq "package: name='$PACKAGE_NAME'" "$WORK/output-badging.txt" || die 'The output package ID did not become the configured stable ReForge package.'
 grep -Fq "versionName='$SUPPORTED_YOUTUBE'" "$WORK/output-badging.txt" || die 'The output YouTube version changed unexpectedly.'
 grep -Fq "application-label:'$APP_NAME'" "$WORK/output-badging.txt" || die 'The ReForge application label was not applied.'
+aapt dump permissions "$WORK/patched-stage.apk" >"$WORK/output-permissions.txt"
+grep -Fq 'android.permission.REQUEST_INSTALL_PACKAGES' "$WORK/output-permissions.txt" || die 'The updater install permission is missing from the APK manifest.'
+aapt dump xmltree "$WORK/patched-stage.apk" AndroidManifest.xml >"$WORK/output-manifest-tree.txt"
+grep -Fq 'app.youtube.reforge.updater.UpdateInstallReceiver' "$WORK/output-manifest-tree.txt" || die 'The updater install receiver is missing from the APK manifest.'
 python3 - "$INPUT" "$WORK/patched-stage.apk" "$WORK/input-badging.txt" "$WORK/output-badging.txt" "$WORK/apk-properties.json" "$WORK/source-properties.json" "$EXPECTED_REFORGE_VERSION_CODE" <<'PY'
 import hashlib, pathlib, re, sys, zipfile
 import json
@@ -314,6 +318,18 @@ def native_libs(path):
 source_libs, output_libs = native_libs(src), native_libs(out)
 if source_libs != output_libs:
     raise SystemExit("Patched APK changed or dropped native libraries/architectures.")
+with zipfile.ZipFile(out) as archive:
+    dex_names = [name for name in archive.namelist() if re.fullmatch(r"classes(?:\d+)?\.dex", pathlib.PurePosixPath(name).name)]
+    dex = b"".join(archive.read(name) for name in dex_names)
+required_updater_classes = (
+    b"UpdaterPreference", b"GitHubDeviceFlowClient", b"GitHubPrivateUpdateChecker",
+    b"ReleaseVerifier", b"AndroidUpdateInstaller", b"UpdateInstallReceiver",
+)
+missing_updater = [name.decode("ascii") for name in required_updater_classes if name not in dex]
+if missing_updater:
+    raise SystemExit("Updater bytecode is missing from the patched APK: " + ", ".join(missing_updater))
+if re.search(rb"(?:ghp_|github_pat_|gho_)[A-Za-z0-9_]{20,}", dex):
+    raise SystemExit("A credential-like GitHub token string was found in patched APK bytecode.")
 abis = sorted({name.split("/", 2)[1] for name in output_libs})
 print(f"Output manifest checked: package={out_info[0]} version={out_info[2]} minSdk={out_sdk or 'unspecified'} nativeAbis={','.join(abis) if abis else 'none'}")
 def apk_record(package, sdk, libraries):
@@ -333,13 +349,30 @@ mv -n -- "$OUTPUT.tmp.$$" "$OUTPUT"
 [[ -f "$OUTPUT" ]] || die 'Could not atomically publish the patch-stage APK.'
 OUTPUT_SHA256="$(sha256sum "$OUTPUT" | awk '{print $1}')"
 [[ "$OUTPUT_SHA256" == "$EXPECTED_STAGE_SHA256" ]] || die 'The published patch-stage APK differs from the validated CLI output.'
-python3 - "$OUTPUT.provenance.json.tmp.$$" "$INPUT" "$INPUT_SHA256" "$actual_google_cert" "$OUTPUT" "$OUTPUT_SHA256" "$PATCHES_VERSION" "$PATCHES_SHA" "$CLI_SHA256" "$RVP" "$RVP_ASC" "$RVP_ATTESTATION" "$PUBLIC_KEY" "$ROOT/config/release-profile.json" "$WORK/apk-properties.json" "$WORK/input-inspection.json" "$WORK/patch.log" <<'PY'
-import hashlib, json, pathlib, sys
+python3 - "$OUTPUT.provenance.json.tmp.$$" "$INPUT" "$INPUT_SHA256" "$actual_google_cert" "$OUTPUT" "$OUTPUT_SHA256" "$PATCHES_VERSION" "$PATCHES_SHA" "$CLI_SHA256" "$RVP" "$RVP_ASC" "$RVP_ATTESTATION" "$PUBLIC_KEY" "$ROOT/config/release-profile.json" "$WORK/apk-properties.json" "$WORK/input-inspection.json" "$WORK/patch.log" "$BUNDLE_DIR/build-provenance.json" "$BUNDLE_DIR/revanced-patches-corresponding-source.tar.gz" <<'PY'
+import hashlib, json, pathlib, sys, tarfile
 import re
-destination, source_name, source_hash, google_cert, output_name, output_hash, version, commit, cli_hash, rvp, rvp_sig, attestation, public_key, profile, properties, inspection_path, patch_log_path = sys.argv[1:]
+destination, source_name, source_hash, google_cert, output_name, output_hash, version, commit, cli_hash, rvp, rvp_sig, attestation, public_key, profile, properties, inspection_path, patch_log_path, build_provenance_path, source_archive_path = sys.argv[1:]
 props = json.loads(pathlib.Path(properties).read_text(encoding="utf-8", errors="strict"))
 inspection = json.loads(pathlib.Path(inspection_path).read_text(encoding="utf-8", errors="strict"))
 profile_data = json.loads(pathlib.Path(profile).read_text(encoding="utf-8", errors="strict"))
+build_provenance = json.loads(pathlib.Path(build_provenance_path).read_text(encoding="utf-8", errors="strict"))
+overlay = build_provenance.get("reforge_updater_overlay")
+if not isinstance(overlay, dict) or overlay.get("patch_name") != "ReForge updater" or overlay.get("included_in_bundle") is not True:
+    raise SystemExit("Signed patch bundle does not attest the ReForge updater overlay.")
+with tarfile.open(source_archive_path, "r:gz") as archive:
+    manifests = [member for member in archive.getmembers() if member.isfile() and pathlib.PurePosixPath(member.name).name == "YOUTUBE_REFORGE_UPDATER_OVERLAY.json"]
+    if len(manifests) != 1:
+        raise SystemExit("Corresponding source does not contain exactly one updater overlay manifest.")
+    stream = archive.extractfile(manifests[0])
+    if stream is None:
+        raise SystemExit("Cannot read the updater overlay manifest from corresponding source.")
+    overlay_bytes = stream.read(1024 * 1024 + 1)
+    if len(overlay_bytes) > 1024 * 1024 or hashlib.sha256(overlay_bytes).hexdigest() != overlay.get("manifest_sha256"):
+        raise SystemExit("Updater overlay manifest does not match signed build provenance.")
+overlay_manifest = json.loads(overlay_bytes)
+if overlay_manifest.get("sourceCommit") != overlay.get("source_commit"):
+    raise SystemExit("Updater overlay source commit differs from signed build provenance.")
 log = pathlib.Path(patch_log_path).read_text(encoding="utf-8", errors="replace")
 applied = list(dict.fromkeys(re.findall(r'INFO:\s+"([^"]+)" succeeded', log)))
 missing = sorted(set(profile_data["explicitlyEnabled"]) - set(applied))
@@ -354,11 +387,11 @@ if patch_count == 0:
 data = {
   "schema": "youtube-reforge-apk-provenance/v1",
   "source": {"fileName": pathlib.Path(source_name).name, "sha256": source_hash, "googleSignerCertificateSha256": google_cert, "verifiedSignerCertificateSha256": inspection["signerCertificateSha256"], "verifiedRotationLineage": inspection.get("verifiedRotationLineage", []), "signatureSchemesVerified": inspection["signatureSchemesVerified"], "sourceProvenance": inspection["sourceProvenance"], **props["source"]},
-  "patchBundle": {"repository": "https://gitlab.com/revanced/revanced-patches", "version": version, "commit": commit, "license": "GNU GPL version 3", "cli": "6.0.0", "cliJarSha256": cli_hash, "rvpSha256": hashlib.sha256(pathlib.Path(rvp).read_bytes()).hexdigest(), "pgpSignatureSha256": hashlib.sha256(pathlib.Path(rvp_sig).read_bytes()).hexdigest(), "sigstoreAttestationSha256": hashlib.sha256(pathlib.Path(attestation).read_bytes()).hexdigest(), "pgpPublicKeySha256": hashlib.sha256(pathlib.Path(public_key).read_bytes()).hexdigest(), "profileSha256": hashlib.sha256(pathlib.Path(profile).read_bytes()).hexdigest(), "reforgeUpdaterOverlay": provenance.get("reforge_updater_overlay")},
+  "patchBundle": {"repository": "https://gitlab.com/revanced/revanced-patches", "version": version, "commit": commit, "license": "GNU GPL version 3", "cli": "6.0.0", "cliJarSha256": cli_hash, "rvpSha256": hashlib.sha256(pathlib.Path(rvp).read_bytes()).hexdigest(), "pgpSignatureSha256": hashlib.sha256(pathlib.Path(rvp_sig).read_bytes()).hexdigest(), "sigstoreAttestationSha256": hashlib.sha256(pathlib.Path(attestation).read_bytes()).hexdigest(), "pgpPublicKeySha256": hashlib.sha256(pathlib.Path(public_key).read_bytes()).hexdigest(), "profileSha256": hashlib.sha256(pathlib.Path(profile).read_bytes()).hexdigest(), "reforgeUpdaterOverlay": overlay},
   "stage": {"fileName": pathlib.Path(output_name).name, "sha256": output_hash, **props["stage"]},
-  "verification": {"sourceApkSignatureVerified": True, "googleCertificateMatch": True, "cliSignatureAndAttestationVerified": True, "verificationBypassUsed": False, "nativeLibrariesPreserved": True},
+  "verification": {"sourceApkSignatureVerified": True, "googleCertificateMatch": True, "cliSignatureAndAttestationVerified": True, "verificationBypassUsed": False, "nativeLibrariesPreserved": True, "updaterClassesAndManifestVerified": True},
   "patchResults": {"appliedCount": patch_count, "appliedPatches": applied, "patchLogSha256": hashlib.sha256(pathlib.Path(patch_log_path).read_bytes()).hexdigest(), "explicitlyEnabled": profile_data["explicitlyEnabled"], "explicitlyDisabled": profile_data["explicitlyDisabled"], "releaseSequence": props["releaseSequence"], "versionCodeStrategy": props["versionCodeStrategy"], "settingsPolicy": profile_data["settingsPolicy"]},
-  "features": {"upstreamDefaultEnabledPatches": True, "customBranding": "Custom branding" in applied, "stablePackageIdentity": "Change package name" in applied, "officialGmsCoreSupport": "GmsCore support" in applied, "disableSentryTelemetry": "Disable Sentry telemetry" in applied, "predictiveBackGesture": "Predictive back gesture" in applied, "monotonicVersionCode": "Change version code" in applied, "inAppUpdater": "ReForge updater" in applied, "safetySensitiveExclusionsApplied": True}
+  "features": {"upstreamDefaultEnabledPatches": True, "customBranding": "Custom branding" in applied, "stablePackageIdentity": "Change package name" in applied, "officialGmsCoreSupport": "GmsCore support" in applied, "disableSentryTelemetry": "Disable Sentry telemetry" in applied, "predictiveBackGesture": "Predictive back gesture" in applied, "monotonicVersionCode": "Change version code" in applied, "inAppUpdater": "ReForge updater" in applied, "inAppUpdaterPatchEmbedded": "ReForge updater" in applied, "inAppUpdaterClientIdConfigured": overlay_manifest.get("githubAppClientIdConfigured") is True, "inAppUpdaterDeviceTested": False, "safetySensitiveExclusionsApplied": True}
 }
 pathlib.Path(destination).write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
 PY
@@ -366,3 +399,4 @@ mv -n -- "$OUTPUT.provenance.json.tmp.$$" "$OUTPUT.provenance.json"
 install -m 0644 "$WORK/patch.log" "$OUTPUT.patch.log"
 echo "Created temporary-signed patch stage: $OUTPUT"
 echo "SHA-256: $OUTPUT_SHA256"
+
