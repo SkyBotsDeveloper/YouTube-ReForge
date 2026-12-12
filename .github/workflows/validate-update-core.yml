@@ -22,6 +22,7 @@ on:
       - 'config/release-profile.json'
       - 'UPSTREAM_PINS.json'
       - '.github/workflows/patch-and-sign-youtube.yml'
+      - '.github/workflows/sign-existing-patches.yml'
       - '.github/workflows/validate-update-core.yml'
 
 permissions:
@@ -93,8 +94,30 @@ jobs:
           print('Android installer manifest fragment parsed and is non-exported.')
           PY
           ruby -e "require 'yaml'; YAML.load_file('.github/workflows/patch-and-sign-youtube.yml'); puts 'Patch/release workflow YAML parsed.'"
+          ruby -e "require 'yaml'; YAML.load_file('.github/workflows/sign-existing-patches.yml'); puts 'Existing-bundle signing workflow YAML parsed.'"
           ruby -e "require 'yaml'; YAML.load_file('.github/workflows/build-patches.yml'); puts 'Patch bundle workflow YAML parsed.'"
           ruby -e "require 'yaml'; YAML.load_file('.github/workflows/upstream-watch.yml'); puts 'Upstream watch workflow YAML parsed.'"
+          ruby - <<'RUBY'
+          require 'yaml'
+          require 'tmpdir'
+          workflows = %w[
+            .github/workflows/sign-existing-patches.yml
+            .github/workflows/patch-and-sign-youtube.yml
+            .github/workflows/build-patches.yml
+          ]
+          Dir.mktmpdir('reforge-workflow-shell') do |dir|
+            workflows.each do |path|
+              document = YAML.load_file(path)
+              runs = document.fetch('jobs').values.flat_map { |job| job.fetch('steps', []) }.filter_map { |step| step['run'] }
+              runs.each_with_index do |script, index|
+                target = File.join(dir, "#{File.basename(path)}-#{index}.sh")
+                File.write(target, script)
+                raise "Bash syntax failed in #{path} run block #{index + 1}" unless system('bash', '-n', target)
+              end
+              puts "Embedded Bash syntax parsed: #{path} (#{runs.length} run blocks)."
+            end
+          end
+          RUBY
 
       - name: Compile and run updater core security checks
         shell: bash
