@@ -268,13 +268,93 @@ jobs:
           (cd .work/input && sha256sum revanced-patches-6.1.0.rvp revanced-patches-corresponding-source.tar.gz \
             build-provenance.json revanced-patches-6.1.0.rvp.asc revanced-patches-public-key.gpg > SHA256SUMS)
 
-      - name: Create and verify GitHub OIDC Sigstore attestation
-        uses: sigstore/gh-action-sigstore-python@790bc6befb9d733738f18d8f895854b453640ec9 # v3.5.0
-        with:
-          inputs: .work/input/revanced-patches-6.1.0.rvp
-          verify: true
-          verify-cert-identity: https://github.com/SkyBotsDeveloper/YouTube-ReForge/.github/workflows/sign-existing-patches.yml@refs/heads/main
-          verify-oidc-issuer: https://token.actions.githubusercontent.com
+      - name: Create GitHub OIDC SLSA provenance bundle for the exact RVP
+        shell: bash
+        env:
+          SOURCE_BUILD_RUN_ID: ${{ inputs.source_build_run_id }}
+          SOURCE_RUN_HEAD_SHA: ${{ needs.inspect_source.outputs.source_run_head_sha }}
+          SOURCE_ARTIFACT_ID: ${{ needs.inspect_source.outputs.source_artifact_id }}
+          SOURCE_ARTIFACT_DIGEST: ${{ needs.inspect_source.outputs.source_artifact_digest }}
+          PATCHES_SOURCE_COMMIT: 015fe10a23ea5b919a3fda6e7da2c176517ae75d
+        run: |
+          set -Eeuo pipefail
+          venv="$RUNNER_TEMP/sigstore-venv"
+          python3 -m venv "$venv"
+          "$venv/bin/python" -m pip install --disable-pip-version-check --no-cache-dir --only-binary=:all: 'sigstore==4.6.0'
+          python3 - .work/input/build-provenance.json "$RUNNER_TEMP/rvp-slsa-provenance.json" <<'PY'
+          import json, os, pathlib, re, sys
+          record = json.loads(pathlib.Path(sys.argv[1]).read_text(encoding='utf-8'))
+          source = record['imported_source_build']
+          artifact = record['artifact']
+          repo = os.environ['GITHUB_REPOSITORY']
+          run_id = os.environ['GITHUB_RUN_ID']
+          run_ref = os.environ['GITHUB_REF']
+          workflow = '.github/workflows/sign-existing-patches.yml'
+          workflow_ref = os.environ.get('GITHUB_WORKFLOW_REF', '')
+          expected_workflow_ref = f'{repo}/{workflow}@{run_ref}'
+          if workflow_ref != expected_workflow_ref:
+              raise SystemExit('GitHub workflow identity did not match the expected main-branch signer workflow.')
+          if source.get('run_id') != os.environ['SOURCE_BUILD_RUN_ID']:
+              raise SystemExit('SLSA provenance source run differs from the validated build run.')
+          if source.get('run_head_sha') != os.environ['SOURCE_RUN_HEAD_SHA']:
+              raise SystemExit('SLSA provenance source commit differs from the validated build record.')
+          if source.get('artifact_id') != os.environ['SOURCE_ARTIFACT_ID']:
+              raise SystemExit('SLSA provenance artifact ID differs from the validated source record.')
+          if source.get('artifact_digest') != os.environ['SOURCE_ARTIFACT_DIGEST']:
+              raise SystemExit('SLSA provenance artifact digest differs from the validated source record.')
+          rvp_sha = artifact.get('sha256', '')
+          if not re.fullmatch(r'[0-9a-f]{64}', rvp_sha):
+              raise SystemExit('SLSA provenance subject digest is malformed.')
+          source_archive_digest = source['artifact_digest'].removeprefix('sha256:')
+          if not re.fullmatch(r'[0-9a-f]{64}', source_archive_digest):
+              raise SystemExit('SLSA provenance source-artifact digest is malformed.')
+          builder_workflow = f'https://github.com/{repo}/{workflow}@{run_ref}'
+          predicate = {
+              'buildDefinition': {
+                  'buildType': f'https://github.com/{repo}/actions/workflows/sign-existing-patches.yml',
+                  'externalParameters': {
+                      'sourceBuildRunId': int(source['run_id']),
+                      'sourceWorkflow': source['workflow'],
+                      'sourceRunHeadSha': source['run_head_sha'],
+                      'sourceArtifactId': int(source['artifact_id']),
+                      'sourceArtifactDigest': source['artifact_digest'],
+                      'patchesSource': {
+                          'repository': 'https://gitlab.com/revanced/revanced-patches',
+                          'commit': os.environ['PATCHES_SOURCE_COMMIT'],
+                          'version': '6.1.0',
+                          'license': 'GNU GPL version 3'
+                      }
+                  },
+                  'internalParameters': {'cliVerificationBypass': False},
+                  'resolvedDependencies': [
+                      {
+                          'uri': f'git+https://github.com/{repo}@{source["run_head_sha"]}',
+                          'digest': {'gitCommit': source['run_head_sha']}
+                      },
+                      {
+                          'uri': 'git+https://gitlab.com/revanced/revanced-patches.git@' + os.environ['PATCHES_SOURCE_COMMIT'],
+                          'digest': {'gitCommit': os.environ['PATCHES_SOURCE_COMMIT']}
+                      },
+                      {
+                          'uri': f'https://github.com/{repo}/actions/runs/{source["run_id"]}/artifacts/{source["artifact_id"]}',
+                          'digest': {'sha256': source_archive_digest}
+                      }
+                  ]
+              },
+              'runDetails': {
+                  'builder': {'id': 'https://github.com/actions/runner'},
+                  'metadata': {'invocationId': f'https://github.com/{repo}/actions/runs/{run_id}'},
+                  'byproducts': []
+              }
+          }
+          pathlib.Path(sys.argv[2]).write_text(json.dumps(predicate, sort_keys=True, separators=(',', ':')) + '\n', encoding='utf-8')
+          PY
+          rvp='.work/input/revanced-patches-6.1.0.rvp'
+          "$venv/bin/sigstore" attest \
+            --predicate-type https://slsa.dev/provenance/v1 \
+            --predicate "$RUNNER_TEMP/rvp-slsa-provenance.json" \
+            "$rvp"
+          test -s "$rvp.sigstore.json" || { echo 'Sigstore did not create the expected SLSA provenance bundle.' >&2; exit 1; }
 
       - name: Upload signed intermediate for secret-free official CLI verification
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
