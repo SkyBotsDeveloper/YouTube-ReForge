@@ -8,7 +8,7 @@ on:
         required: true
         type: string
       patch_build_run_id:
-        description: Successful source-build run ID with a signed-and-verified RVP artifact
+        description: Successful run ID containing a signed-and-verified RVP artifact, from either the build-sign or sign-existing workflow
         required: true
         type: string
       google_certificate_sha256:
@@ -187,3 +187,4 @@ jobs:
             output/youtube-reforge.apk.patch.log
           if-no-files-found: error
           retention-days: 30
+
