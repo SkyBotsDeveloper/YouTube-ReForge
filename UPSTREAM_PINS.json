@@ -1,5 +1,5 @@
 {
-  "checked_on": "2026-12-11",
+  "checked_on": "2026-12-12",
   "selected_source": "official-developer-designated GitLab source",
   "revanced_patches": {
     "url": "https://gitlab.com/revanced/revanced-patches",
@@ -16,6 +16,15 @@
       "universal": 24,
       "total": 86
     }
+  },
+  "revanced_patches_api_observation": {
+    "url": "https://api.revanced.app/v5/patches",
+    "checked_on": "2026-12-12",
+    "current_stable_version": "6.2.1",
+    "release_created_at": "2026-06-02T18:30:00Z",
+    "release_asset_url": "https://api.revanced.app/v5/patches.rvp",
+    "release_signature_url": "https://api.revanced.app/v5/patches.rvp.asc",
+    "status": "Official API reports a newer stable release than the available pinned GitLab source snapshot. The binary, public signing key, and compatible provenance attestation were not retrieved or verified in this environment; do not use this release until its trust chain and source compatibility are established."
   },
   "revanced_patches_dev_observation": {
     "branch": "dev",
@@ -66,3 +75,4 @@
     "binary_policy": "Do not upload or publicly redistribute modified YouTube APKs. Do not bypass CLI signatures or provenance checks."
   }
 }
+
