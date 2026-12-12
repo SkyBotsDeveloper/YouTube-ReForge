@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
-# Patch one verified, universal, Google Play-origin YouTube APK with the
-# signed ReForge RVP. This script never uses a CLI verification bypass.
+# Patch one verified universal Google-signed YouTube APK from a
+# ReVanced-documented full-APK source with the signed ReForge RVP.
+# This script never uses a CLI verification bypass.
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 INPUT="${1:-$ROOT/inputs/youtube.apk}"
@@ -140,7 +141,7 @@ cleanup() {
 }
 trap cleanup EXIT
 
-echo 'Verifying the PGP signature and GitHub build attestation with the official CLI�'
+echo 'Verifying the PGP signature and GitHub build attestation with the official CLI…'
 java -jar "$CLI" list-patches \
   -p "$RVP" -k "$PUBLIC_KEY" -s "$RVP_ASC" -a "$RVP_ATTESTATION" \
   -r "$PATCH_REPOSITORY" --filter-package-name com.google.android.youtube \
@@ -164,7 +165,7 @@ for option in 'Name: packageName' 'Name: appName' 'Name: iconPath' 'Name: versio
 done
 
 INPUT_SHA256="$(sha256sum "$INPUT" | awk '{print $1}')"
-echo 'Verifying APK structure, all APK signature schemes, and any proof-of-rotation lineage�'
+echo 'Verifying APK structure, all APK signature schemes, and any proof-of-rotation lineage…'
 python3 "$ROOT/scripts/inspect-source-apk.py" "$INPUT" \
   --expected-cert-sha256 "$EXPECTED_GOOGLE_CERT" >"$WORK/input-inspection.json" || \
   die 'The source APK structure, signature schemes, pinned signer, or key-rotation lineage failed verification.'
@@ -258,7 +259,7 @@ EXCLUDED_PATCHES=(
 for excluded_patch in "${EXCLUDED_PATCHES[@]}"; do
   PATCH_ARGS+=( -d "$excluded_patch" )
 done
-echo 'Applying upstream-default patches plus ReForge identity, GmsCore, privacy, back gesture, and monotonic versioning�'
+echo 'Applying upstream-default patches plus ReForge identity, GmsCore, privacy, back gesture, and monotonic versioning…'
 java -jar "$CLI" "${PATCH_ARGS[@]}" 2>&1 | tee "$WORK/patch.log"
 need_file "$WORK/patched-stage.apk"
 
