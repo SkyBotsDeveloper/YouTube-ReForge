@@ -1,7 +1,9 @@
 [CmdletBinding()]
 param(
-    [Parameter(Mandatory)]
-    [string] $Destination
+    [string] $Destination,
+
+    [ValidateSet('OfflineRemovable', 'AuthorizedCloudMounted')]
+    [string] $Mode = 'OfflineRemovable'
 )
 
 $ErrorActionPreference = 'Stop'
@@ -10,6 +12,10 @@ Add-Type -AssemblyName System.IO.Compression
 
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $secretRoot = (Resolve-Path (Join-Path $repoRoot '.secrets')).Path
+if ([string]::IsNullOrWhiteSpace($Destination)) {
+    if ($Mode -ne 'AuthorizedCloudMounted') { throw 'OfflineRemovable mode requires -Destination.' }
+    $Destination = Join-Path 'G:\YouTube-ReForge-Backup' ('signing-identities-v2-' + (Get-Date -Format 'yyyyMMdd-HHmmss') + '.ytrbackup')
+}
 $destinationPath = [IO.Path]::GetFullPath($Destination)
 if ([IO.Path]::GetExtension($destinationPath) -ne '.ytrbackup') {
     throw 'Use a new .ytrbackup encrypted-backup filename.'
@@ -17,14 +23,28 @@ if ([IO.Path]::GetExtension($destinationPath) -ne '.ytrbackup') {
 if ($destinationPath.StartsWith($repoRoot + [IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase)) {
     throw 'The backup destination must be outside the project workspace.'
 }
-if (Test-Path -LiteralPath $destinationPath) { throw 'The destination already exists; refusing to overwrite it.' }
-$driveRoot = [IO.Path]::GetPathRoot($destinationPath)
-$drive = [IO.DriveInfo]::new($driveRoot)
-if (-not $drive.IsReady -or $drive.DriveType -ne [IO.DriveType]::Removable) {
-    throw 'Connect a removable offline drive and provide a new .ytrbackup destination on that drive.'
-}
 $parent = Split-Path -Parent $destinationPath
-if (-not (Test-Path -LiteralPath $parent -PathType Container)) { throw 'The destination directory must already exist.' }
+if ($Mode -eq 'OfflineRemovable') {
+    $driveRoot = [IO.Path]::GetPathRoot($destinationPath)
+    $drive = [IO.DriveInfo]::new($driveRoot)
+    if (-not $drive.IsReady -or $drive.DriveType -ne [IO.DriveType]::Removable) {
+        throw 'OfflineRemovable mode requires a ready physical removable drive.'
+    }
+    if (-not (Test-Path -LiteralPath $parent -PathType Container)) { throw 'The offline destination directory must already exist.' }
+    if (Test-Path -LiteralPath $destinationPath) { throw 'The destination already exists; refusing to overwrite it.' }
+} else {
+    $cloudRoot = [IO.Path]::GetFullPath('G:\YouTube-ReForge-Backup').TrimEnd('\')
+    if (-not [string]::Equals($parent.TrimEnd('\'), $cloudRoot, [StringComparison]::OrdinalIgnoreCase)) {
+        throw 'AuthorizedCloudMounted mode is limited to G:\YouTube-ReForge-Backup.'
+    }
+    $drive = [IO.DriveInfo]::new('G:\')
+    if (-not $drive.IsReady) { throw 'The authorized G: cloud-mounted drive is not ready or accessible in this process.' }
+    if (-not (Test-Path -LiteralPath 'G:\' -PathType Container)) { throw 'The G: drive root is not accessible.' }
+    if (-not (Test-Path -LiteralPath $cloudRoot -PathType Container)) {
+        New-Item -ItemType Directory -Path $cloudRoot -ErrorAction Stop | Out-Null
+    }
+    if (Test-Path -LiteralPath $destinationPath) { throw 'The destination already exists; refusing to overwrite it.' }
+}
 
 $fingerprint = (Get-Content -LiteralPath (Join-Path $secretRoot 'revanced-pgp-fingerprint-v2.txt') -Raw).Trim().ToUpperInvariant()
 if ($fingerprint -notmatch '^[0-9A-F]{40}$') { throw 'The v2 OpenPGP fingerprint file is invalid.' }
@@ -99,6 +119,48 @@ function Add-ZipBytes([IO.Compression.ZipArchive] $Archive, [string] $Name, [byt
     finally { $stream.Dispose() }
 }
 
+function Assert-EncryptedBackupContainer([byte[]] $Container, [byte[]] $RecoveryPhrase, [byte[]] $ExpectedPlainHash) {
+    $magic = [Text.Encoding]::ASCII.GetBytes('YTRBACKUP1')
+    $magicLength = $magic.Length
+    $headerLength = $magicLength + 32 + 12
+    $tagLength = 16
+    $readMagic = $null; $associatedData = $null; $salt = $null; $nonce = $null
+    $tag = $null; $ciphertext = $null; $derivedKey = $null; $plain = $null
+    $actualHash = $null; $aesGcm = $null
+    try {
+        if ($Container.Length -lt ($headerLength + $tagLength + 1)) { throw 'Encrypted backup is truncated.' }
+        $readMagic = [byte[]]::new($magicLength)
+        [Array]::Copy($Container, 0, $readMagic, 0, $magicLength)
+        if (-not [Security.Cryptography.CryptographicOperations]::FixedTimeEquals($magic, $readMagic)) {
+            throw 'Encrypted backup format validation failed.'
+        }
+        $associatedData = [byte[]]::new($headerLength)
+        [Array]::Copy($Container, 0, $associatedData, 0, $headerLength)
+        $salt = [byte[]]::new(32); $nonce = [byte[]]::new(12); $tag = [byte[]]::new($tagLength)
+        [Array]::Copy($Container, $magicLength, $salt, 0, $salt.Length)
+        [Array]::Copy($Container, $magicLength + $salt.Length, $nonce, 0, $nonce.Length)
+        [Array]::Copy($Container, $headerLength, $tag, 0, $tagLength)
+        $ciphertext = [byte[]]::new($Container.Length - $headerLength - $tagLength)
+        [Array]::Copy($Container, $headerLength + $tagLength, $ciphertext, 0, $ciphertext.Length)
+        $derivedKey = [Security.Cryptography.Rfc2898DeriveBytes]::Pbkdf2(
+            $RecoveryPhrase, $salt, 600000, [Security.Cryptography.HashAlgorithmName]::SHA512, 32
+        )
+        $plain = [byte[]]::new($ciphertext.Length)
+        $aesGcm = [Security.Cryptography.AesGcm]::new($derivedKey, 16)
+        $aesGcm.Decrypt($nonce, $ciphertext, $tag, $plain, $associatedData)
+        $actualHash = [Security.Cryptography.SHA256]::HashData($plain)
+        if (-not [Security.Cryptography.CryptographicOperations]::FixedTimeEquals($ExpectedPlainHash, $actualHash)) {
+            throw 'The decrypted archive checksum did not match the encrypted source archive.'
+        }
+    }
+    finally {
+        if ($aesGcm) { $aesGcm.Dispose() }
+        foreach ($bytes in @($magic, $readMagic, $associatedData, $salt, $nonce, $tag, $ciphertext, $derivedKey, $plain, $actualHash)) {
+            if ($bytes) { [Array]::Clear($bytes, 0, $bytes.Length) }
+        }
+    }
+}
+
 $rvpPassphrase = $null
 $androidPassphrase = $null
 $metadataPassphrase = $null
@@ -113,8 +175,8 @@ try {
     $androidPassphrase = Get-ProtectedPassphraseBytes (Join-Path $secretRoot 'protected\android-keystore-passphrase-v2.dpapi')
     $metadataPassphrase = Get-ProtectedPassphraseBytes (Join-Path $secretRoot 'protected\metadata-passphrase-v2.dpapi')
 
-    $firstSecure = Read-Host 'Enter a new offline backup recovery phrase (24+ printable characters)' -AsSecureString
-    $secondSecure = Read-Host 'Re-enter the offline backup recovery phrase' -AsSecureString
+    $firstSecure = Read-Host 'Enter a new backup recovery phrase (24+ printable characters; store it separately)' -AsSecureString
+    $secondSecure = Read-Host 'Re-enter the backup recovery phrase' -AsSecureString
     $firstCharacters = Convert-SecureStringToCharacters $firstSecure
     $secondCharacters = Convert-SecureStringToCharacters $secondSecure
     $firstSecure.Dispose()
@@ -145,7 +207,11 @@ catch {
     throw
 }
 
-$temporaryPath = $destinationPath + '.tmp.' + [Guid]::NewGuid().ToString('N')
+$temporaryPath = if ($Mode -eq 'AuthorizedCloudMounted') {
+    Join-Path (Join-Path $secretRoot 'backup-prep') ('cloud-' + [Guid]::NewGuid().ToString('N') + '.ytrbackup.stage')
+} else {
+    $destinationPath + '.tmp.' + [Guid]::NewGuid().ToString('N')
+}
 $memory = $null
 $archive = $null
 $zipBytes = $null
@@ -157,17 +223,12 @@ $key = $null
 $ciphertext = $null
 $containerBytes = $null
 $onDiskBytes = $null
-$readMagic = $null
-$readAssociatedData = $null
-$readSalt = $null
-$readNonce = $null
-$readTag = $null
-$readCiphertext = $null
-$decryptedBytes = $null
 $plainHash = $null
-$decryptedHash = $null
 $aes = $null
-$verifyAes = $null
+$containerHash = $null
+$readbackHash = $null
+$readbackBytes = $null
+$cloudDestinationCreated = $false
 $backupVerified = $false
 try {
     $memory = [IO.MemoryStream]::new()
@@ -187,7 +248,7 @@ YouTube ReForge v2 signing identity backup
 
 This ZIP contains encrypted private keys and their recovery passphrases. The outer
 YTRBACKUP1 file uses PBKDF2-HMAC-SHA512 (600,000 iterations) and AES-256-GCM.
-Store the encryption recovery phrase separately from the removable drive.
+Store the encryption recovery phrase separately from the backup destination.
 
 The OpenPGP key fingerprint is $fingerprint. Its effective GPG signing passphrase is
 the 64-character value plus one trailing carriage return. The repository workflow
@@ -234,48 +295,47 @@ release key is PKCS#12; the update metadata key is a separately encrypted P-256 
     finally { $file.Dispose() }
     $onDiskBytes = [IO.File]::ReadAllBytes($temporaryPath)
 
-    $magicLength = $magic.Length
-    $headerLength = $magicLength + 32 + 12
-    $tagLength = 16
-    if ($onDiskBytes.Length -lt ($headerLength + $tagLength + 1)) { throw 'Encrypted backup is truncated.' }
-    $readMagic = [byte[]]::new($magicLength)
-    [Array]::Copy($onDiskBytes, 0, $readMagic, 0, $magicLength)
-    if (-not [Security.Cryptography.CryptographicOperations]::FixedTimeEquals($magic, $readMagic)) {
-        throw 'Encrypted backup format validation failed.'
-    }
-    $readAssociatedData = [byte[]]::new($headerLength)
-    [Array]::Copy($onDiskBytes, 0, $readAssociatedData, 0, $headerLength)
-    $readSalt = [byte[]]::new(32)
-    $readNonce = [byte[]]::new(12)
-    $readTag = [byte[]]::new($tagLength)
-    [Array]::Copy($onDiskBytes, $magicLength, $readSalt, 0, $readSalt.Length)
-    [Array]::Copy($onDiskBytes, $magicLength + $readSalt.Length, $readNonce, 0, $readNonce.Length)
-    [Array]::Copy($onDiskBytes, $headerLength, $readTag, 0, $tagLength)
-    $ciphertextLength = $onDiskBytes.Length - $headerLength - $tagLength
-    $readCiphertext = [byte[]]::new($ciphertextLength)
-    [Array]::Copy($onDiskBytes, $headerLength + $tagLength, $readCiphertext, 0, $ciphertextLength)
-    $verifyKey = [Security.Cryptography.Rfc2898DeriveBytes]::Pbkdf2(
-        $phraseBytes, $readSalt, 600000, [Security.Cryptography.HashAlgorithmName]::SHA512, 32
-    )
-    $decryptedBytes = [byte[]]::new($ciphertextLength)
-    $verifyAes = [Security.Cryptography.AesGcm]::new($verifyKey, 16)
-    $verifyAes.Decrypt($readNonce, $readCiphertext, $readTag, $decryptedBytes, $readAssociatedData)
     $plainHash = [Security.Cryptography.SHA256]::HashData($zipBytes)
-    $decryptedHash = [Security.Cryptography.SHA256]::HashData($decryptedBytes)
-    if (-not [Security.Cryptography.CryptographicOperations]::FixedTimeEquals($plainHash, $decryptedHash)) {
-        throw 'The decrypted archive checksum did not match the in-memory archive.'
-    }
+    Assert-EncryptedBackupContainer -Container $onDiskBytes -RecoveryPhrase $phraseBytes -ExpectedPlainHash $plainHash
 
-    [IO.File]::Move($temporaryPath, $destinationPath)
-    $backupVerified = $true
-    'Encrypted offline backup created and verified: ' + $destinationPath
-    'bytes=' + (Get-Item -LiteralPath $destinationPath).Length
-    'Store the recovery phrase separately; do not store it beside this file.'
+    if ($Mode -eq 'AuthorizedCloudMounted') {
+        $drive = [IO.DriveInfo]::new('G:\')
+        if (-not $drive.IsReady -or -not (Test-Path -LiteralPath $parent -PathType Container)) {
+            throw 'The authorized G: cloud-mounted destination became unavailable before encrypted transfer.'
+        }
+        $source = [IO.File]::Open($temporaryPath, [IO.FileMode]::Open, [IO.FileAccess]::Read, [IO.FileShare]::Read)
+        $target = $null
+        try {
+            $target = [IO.File]::Open($destinationPath, [IO.FileMode]::CreateNew, [IO.FileAccess]::Write, [IO.FileShare]::None)
+            $cloudDestinationCreated = $true
+            $source.CopyTo($target)
+            $target.Flush($true)
+        }
+        finally { if ($target) { $target.Dispose() }; $source.Dispose() }
+
+        $readbackBytes = [IO.File]::ReadAllBytes($destinationPath)
+        $containerHash = [Security.Cryptography.SHA256]::HashData($onDiskBytes)
+        $readbackHash = [Security.Cryptography.SHA256]::HashData($readbackBytes)
+        if ($readbackBytes.Length -ne $onDiskBytes.Length -or
+            -not [Security.Cryptography.CryptographicOperations]::FixedTimeEquals($containerHash, $readbackHash)) {
+            throw 'The encrypted cloud-mounted read-back did not match the locally encrypted archive.'
+        }
+        Assert-EncryptedBackupContainer -Container $readbackBytes -RecoveryPhrase $phraseBytes -ExpectedPlainHash $plainHash
+        $backupVerified = $true
+        'Encrypted cloud-mounted backup created and verified by read-back: ' + $destinationPath
+        'bytes=' + (Get-Item -LiteralPath $destinationPath).Length
+        'Mounted-file integrity and AES-GCM decryption passed. Provider-side cloud synchronization cannot be independently confirmed by this script.'
+    } else {
+        [IO.File]::Move($temporaryPath, $destinationPath)
+        $backupVerified = $true
+        'Encrypted physical offline backup created and verified: ' + $destinationPath
+        'bytes=' + (Get-Item -LiteralPath $destinationPath).Length
+        'Store the recovery phrase separately; do not store it beside this file.'
+    }
 }
 finally {
     if ($archive) { $archive.Dispose() }
     if ($aes) { $aes.Dispose() }
-    if ($verifyAes) { $verifyAes.Dispose() }
     if ($memory) {
         try { $buffer = $memory.GetBuffer(); [Array]::Clear($buffer, 0, $buffer.Length) } catch {}
         $memory.Dispose()
@@ -283,13 +343,15 @@ finally {
     foreach ($bytes in @(
         $phraseBytes, $secondPhraseBytes, $rvpPassphrase, $androidPassphrase, $metadataPassphrase,
         $zipBytes, $salt, $nonce, $tag, $associatedData, $key, $ciphertext, $containerBytes,
-        $onDiskBytes, $readMagic, $readAssociatedData, $readSalt, $readNonce, $readTag,
-        $readCiphertext, $decryptedBytes, $plainHash, $decryptedHash, $verifyKey
+        $onDiskBytes, $plainHash, $containerHash, $readbackHash, $readbackBytes
     )) {
         if ($bytes) { [Array]::Clear($bytes, 0, $bytes.Length) }
     }
-    if (-not $backupVerified -and (Test-Path -LiteralPath $temporaryPath -PathType Leaf)) {
+    if (Test-Path -LiteralPath $temporaryPath -PathType Leaf) {
         Remove-Item -LiteralPath $temporaryPath -Force
+    }
+    if (-not $backupVerified -and $cloudDestinationCreated -and (Test-Path -LiteralPath $destinationPath -PathType Leaf)) {
+        Remove-Item -LiteralPath $destinationPath -Force
     }
 }
 
