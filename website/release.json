@@ -1,0 +1,28 @@
+{
+  "schema": "youtube-reforge-public-release/v1",
+  "release": {
+    "displayName": "YouTube ReForge RC 1",
+    "status": "private-local-candidate",
+    "publishedAt": "2026-12-12",
+    "youtubeVersion": "20.40.45",
+    "versionCode": 2000000001,
+    "packageName": "app.youtube.reforge",
+    "minimumAndroidApi": 28,
+    "abis": ["arm64-v8a", "armeabi-v7a", "x86", "x86_64"],
+    "patchVersion": "6.1.0",
+    "appliedPatchCount": 64,
+    "apkBytes": 181378864,
+    "apkSha256": "c960a84428392e2e0c4935f1fd9b3f3b0cb5b6c5efde6a11630f5290a20d4cd6",
+    "certificateSha256": "812667ABD96451D0D4C635706F290F08163242E298C34AF8BD30F1E7B0152780",
+    "downloadUrl": null,
+    "publicDistributionAuthorized": false,
+    "realDeviceTested": false,
+    "updaterIntegrated": false
+  },
+  "source": {
+    "repository": "https://gitlab.com/revanced/revanced-patches",
+    "commit": "015fe10a23ea5b919a3fda6e7da2c176517ae75d",
+    "license": "GNU GPL version 3",
+    "officialCliVersion": "6.0.0"
+  }
+}

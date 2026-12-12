@@ -49,6 +49,7 @@
     "Hide ADB status": "Excluded because it conceals enabled developer/ADB state without providing a required YouTube feature.",
     "Hide app icon": "Excluded because it conflicts with ReForge launcher branding and app identification.",
     "Hide mock location": "Excluded because it conceals location-integrity state and is unrelated to YouTube playback.",
+    "Hex": "Excluded because upstream disables generic arbitrary APK byte replacement by default; it is not a required ReForge feature and can corrupt unrelated APK resources.",
     "Prevent screenshot detection": "Excluded because it disables application screenshot-detection callbacks.",
     "Remove screenshot restriction": "Excluded because it overrides protected-content screenshot restrictions.",
     "Remove share targets": "Excluded because it removes useful Android sharing integration.",

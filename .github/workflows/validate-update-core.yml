@@ -20,6 +20,9 @@ on:
       - 'scripts/configure-github-release-signing-secrets.ps1'
       - 'branding/**'
       - 'config/release-profile.json'
+      - 'DEVICE_TEST_PLAN.md'
+      - 'website/**'
+      - 'scripts/diagnose-device-log.py'
       - 'UPSTREAM_PINS.json'
       - '.github/workflows/patch-and-sign-youtube.yml'
       - '.github/workflows/sign-existing-patches.yml'
@@ -56,6 +59,8 @@ jobs:
           bash -n scripts/check-upstream-drift.sh
           python3 -m py_compile branding/generate_icon.py scripts/create-release-metadata.py scripts/inspect-source-apk.py scripts/audit-patches.py scripts/compare-feature-matrix.py
           python3 scripts/compare-feature-matrix.py --self-test
+          python3 -B scripts/diagnose-device-log.py --self-test
+          python3 -B website/scripts/validate_site.py
           python3 branding/generate_icon.py --output "$RUNNER_TEMP/youtube-reforge.png"
           python3 - "$RUNNER_TEMP/youtube-reforge.png" <<'PY'
           import pathlib, struct, sys
@@ -97,6 +102,7 @@ jobs:
           ruby -e "require 'yaml'; YAML.load_file('.github/workflows/sign-existing-patches.yml'); puts 'Existing-bundle signing workflow YAML parsed.'"
           ruby -e "require 'yaml'; YAML.load_file('.github/workflows/build-patches.yml'); puts 'Patch bundle workflow YAML parsed.'"
           ruby -e "require 'yaml'; YAML.load_file('.github/workflows/upstream-watch.yml'); puts 'Upstream watch workflow YAML parsed.'"
+          ruby -e "require 'yaml'; YAML.load_file('website/.github/workflows/pages.yml'); puts 'Website Pages workflow YAML parsed.'"
           ruby - <<'RUBY'
           require 'yaml'
           require 'tmpdir'
@@ -147,4 +153,3 @@ jobs:
           mkdir -p "$classes"
           mapfile -t sources < <(find updater/core/src/main/java updater/android/src/main/java -type f -name '*.java' -print | sort)
           javac -Xlint:all -Werror -cp "$sdk_root/platforms/android-34/android.jar" -d "$classes" "${sources[@]}"
-

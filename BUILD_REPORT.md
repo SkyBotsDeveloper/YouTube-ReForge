@@ -39,15 +39,23 @@ The pure-Java metadata verifier/downloader and API 28+ `PackageInstaller` adapte
 
 **Still incomplete:** no updater UI or Android app module includes these classes, no authorized private HTTPS host is configured, no production update metadata/signature exists, and no automatic fetch/install path has been exercised on a device. The app contains no GitHub credential. See `UPDATER.md` for host trade-offs and the exact owner authorization needed before configuring one.
 
+## Device readiness and project website
+
+`DEVICE_TEST_PLAN.md` now gives the owner a compact Android 9+ smoke checklist with privacy-safe evidence guidance. `scripts/diagnose-device-log.py` filters crash evidence offline and redacts common tokens, bearer values, JWTs, email addresses, and private-key blocks. Its synthetic extraction/redaction self-check passes. This is diagnostic support only; no ADB executable or attached device was available, so runtime installation, playback, login, and vendor behavior remain untested.
+
+The dependency-free static site in `website/` presents the project without a public APK link, external scripts, analytics, or remote assets. Its release metadata explicitly marks distribution unauthorized, device testing incomplete, and updater integration incomplete. The local site validator passed checks for HTML structure, links/assets, CSP, release metadata, and absence of APK/key material. A GitHub Pages workflow is prepared with actions pinned to immutable commits. **No live Pages site has been deployed:** the connected API can access the existing private source repository but cannot create a separate public website repository or enable Pages; no dedicated public site repository is available. Owner action is to create `YouTube-ReForge-Website` as a public, website-only repository, copy the contents of `website/` to its root, and choose GitHub Actions as its Pages source. Alternatively, provide an eligible Pages-enabled repository. The APK must stay out of the website repository.
+
 ## Environment and storage
 
 The original APK was patched locally; it was not uploaded to GitHub. Java 17 and the pinned official CLI were reused. Only the required Android Build Tools binaries/JAR were extracted under ignored `.work`; Android Studio, a full SDK, emulator, Docker, and WSL were not installed. The 58.7 MB official Build Tools archive was verified against Google's SDK repository metadata before use. The broken Android SDK junction was not modified.
 
-The private GitHub repository remains `SkyBotsDeveloper/YouTube-ReForge`. Release APK, patch log, and provenance are in the ignored local `output/` directory and must not be committed or publicly uploaded. After removing the disposable 173 MiB patch stage and 58.7 MB Build Tools archive, D: has 187,077,332,992 bytes free (about 174.2 GiB). The installed small Build Tools components and trusted patching inputs remain under ignored `.work`/`inputs`.
+The private GitHub repository remains `SkyBotsDeveloper/YouTube-ReForge`. Release APK, patch log, and provenance are in the ignored local `output/` directory and must not be committed or publicly uploaded. After removing the disposable 173 MiB patch stage and 58.7 MB Build Tools archive, D: has 187,077,242,880 bytes free (about 174.2 GiB). The installed small Build Tools components and trusted patching inputs remain under ignored `.work`/`inputs`.
 
 ## Untested behavior and owner actions
 
 - Android 9+ compatibility is supported by the APK manifest and upstream target, but only real-device tests can verify installation, playback, notifications, Google account behavior, and vendor-specific behavior.
 - If the device lacks Google Play Services, the separately installed official ReVanced GmsCore may be required; it is not bundled.
+- Real-device verification is a single short owner-run smoke pass in `DEVICE_TEST_PLAN.md`; ADB/device runtime checks are unverified.
+- The local website template passes its offline checks but is not live. Create `YouTube-ReForge-Website` as a public website-only repository and set Pages to GitHub Actions, or provide a Pages-enabled destination.
 - Automatic updates are not integrated into the APK. The owner must choose and authorize a private HTTPS host plus OAuth/authentication model; then the app needs updater UI/integration and a rebuild with the exact allowlisted hostname. No update service, production metadata, or credentials have been configured. See `UPDATER.md` for the tested core boundary and hosting choices.
 - Provider-side cloud synchronization and a physical offline signing-key backup remain unverified/not present, respectively.

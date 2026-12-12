@@ -24,6 +24,9 @@ The official API reports a newer stable Patches 6.2.1, but its source correspond
 - [updater/core](updater/core): release-metadata verification and bounded APK download source.
 - [branding/generate_icon.py](branding/generate_icon.py): original ReForge adaptive-icon generator.
 - [INSTALLATION.md](INSTALLATION.md): APK details and official GmsCore reference.
+- [DEVICE_TEST_PLAN.md](DEVICE_TEST_PLAN.md): concise real-device smoke checklist; no device runtime is claimed yet.
+- [scripts/diagnose-device-log.py](scripts/diagnose-device-log.py): offline crash-log filter with common secret and personal-value redaction.
+- [website/](website/): validated public website template and GitHub Pages workflow; it includes no APK download.
 - [BUILD_REPORT.md](BUILD_REPORT.md): current verified artifact and remaining actions.
 
 ## Workflows

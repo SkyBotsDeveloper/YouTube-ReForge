@@ -1,0 +1,27 @@
+# Real-device verification checklist
+
+The current APK is a signed build candidate, not a device-verified release. No Android device was attached during the last check and ADB is not installed in the local environment. Use this short smoke pass on an Android 9+ device before treating the APK as a release. Repeat on one additional manufacturer/device family if available.
+
+## Record before testing
+
+Record only the device manufacturer/model, Android version/API, ABI, whether Google Play services are present, ReForge version, and whether the official ReVanced GmsCore is installed. Do not include Google email addresses, tokens, Android IDs, account screenshots, or unredacted log files in reports.
+
+## Smoke pass
+
+- [ ] Verify the supplied APK hash and signer certificate against the release values in `BUILD_REPORT.md`.
+- [ ] Install the APK on a clean device profile. The ReForge package ID is separate from `com.google.android.youtube`; the original YouTube app can remain installed.
+- [ ] Launch ReForge, open ReVanced Settings, then force-stop and relaunch once. Note first-run crashes, permission prompts, and whether settings persist.
+- [ ] Play a public video, seek forward and backward, change quality and playback speed, rotate the device, and try the miniplayer.
+- [ ] Test Shorts playback, Shorts autoplay, and opening a Short in the regular player.
+- [ ] Start playback, leave the app, lock the screen, and verify background playback and audio-interruption behavior.
+- [ ] Check an available SponsorBlock segment and the Return YouTube Dislike display. These depend on their upstream services and network availability.
+- [ ] If account login is needed, test it only through the official ReVanced GmsCore distribution. Do not provide account credentials to ReForge support or attach sign-in logs.
+- [ ] Check the Downloads entry point, picture-in-picture, and playback controls where Android policy, device support, region, and the account permit. This build does not promise access to paid or region-restricted YouTube downloads.
+- [ ] Exercise notification/media controls and a second orientation change. Record manufacturer-specific behavior separately.
+- [ ] If a crash occurs, save logcat locally and run `python scripts/diagnose-device-log.py <logcat-file>`. Review the redacted output yourself before sharing it.
+
+## Evidence and stop conditions
+
+For each item record pass, fail, or not applicable, plus a short symptom and timestamp. Do not treat unavailable SponsorBlock/Dislike services, paid YouTube features, or unsupported OS behavior as ReForge regressions without checking their upstream service/device requirements. Stop account testing if the sign-in flow is unexpected or asks ReForge to collect credentials.
+
+This checklist does not replace the automated signature, manifest, ABI, provenance, or updater security checks. No runtime or manufacturer compatibility is claimed until a real result is recorded for that device.
