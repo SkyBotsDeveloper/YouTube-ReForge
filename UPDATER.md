@@ -2,7 +2,7 @@
 
 ## Implemented source
 
-The dependency-free update core is in `updater/core`. It parses a strict canonical ASCII release manifest and verifies its detached P-256/SHA-256 signature against the checked-in public half of the existing v2 update identity. The trust-anchor file SHA-256 is `34541543857F9753C247F447973D965F2324F5174685C29F44CEE1E73C6ACED9`; the private key remains only in `.secrets`.
+The dependency-free update core is in `updater/core`. It parses a strict canonical ASCII release manifest and verifies its detached P-256/SHA-256 signature against the checked-in public half of the existing v2 update identity. The loaded SubjectPublicKeyInfo DER SHA-256 is `7F6990B9EA36DB367DA071571A983C174DD1D9893346CA424D9805D03DDFB43B`; this semantic key fingerprint is stable across PEM line-ending normalization. The private key remains only in `.secrets`.
 
 Before accepting an update, the core checks the stable channel, exact package, pinned ReForge APK certificate, increasing `versionCode`, Android 9+ client policy plus the actual APK `minSdk`, device ABI, future timestamps, and an explicit HTTPS hostname allowlist. It fetches metadata and APKs without credentials, cookies, or redirects; the APK downloader checks signed length and SHA-256, writes a temporary file, then atomically publishes it. `scripts/create-release-metadata.py` derives metadata from a release-signed APK; `scripts/sign-update-metadata.ps1` signs those exact bytes using the existing DPAPI-protected v2 key, refuses overwrite, and verifies the detached signature before publishing it.
 

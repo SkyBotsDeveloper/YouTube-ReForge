@@ -65,14 +65,16 @@ public final class UpdateCoreSelfTest {
 
         Path trustFile = Path.of(args[0]);
         byte[] trustPem = Files.readAllBytes(trustFile);
-        String trustDigest = hex(java.security.MessageDigest.getInstance("SHA-256").digest(trustPem));
-        require("34541543857f9753c247f447973d965f2324f5174685c29f44cee1e73c6aced9".equals(trustDigest),
-                "checked-in metadata trust anchor does not match the existing v2 public key");
         require(new String(trustPem, StandardCharsets.US_ASCII).contains("BEGIN PUBLIC KEY"), "metadata trust anchor is malformed");
+        java.security.PublicKey trustKey;
         try (java.io.InputStream in = Files.newInputStream(trustFile)) {
-            require("EC".equalsIgnoreCase(UpdateTrustAnchor.load(in).getAlgorithm()), "existing v2 trust anchor did not load as an EC key");
+            trustKey = UpdateTrustAnchor.load(in);
         }
-        System.out.println("Update core checks passed: signature acceptance; tamper, identity, replay, ABI, host, SDK and canonical-format rejection; v2 trust-anchor checksum.");
+        require("EC".equalsIgnoreCase(trustKey.getAlgorithm()), "existing v2 trust anchor did not load as an EC key");
+        String keyDigest = hex(java.security.MessageDigest.getInstance("SHA-256").digest(trustKey.getEncoded()));
+        require("7f6990b9ea36db367da071571a983c174dd1d9893346ca424d9805d03ddfb43b".equals(keyDigest),
+                "checked-in metadata trust anchor does not match the existing v2 public key");
+        System.out.println("Update core checks passed: signature acceptance; tamper, identity, replay, ABI, host, SDK and canonical-format rejection; v2 public-key fingerprint.");
     }
 
     private static byte[] metadata(long version, String abis, String url, Instant when) {
