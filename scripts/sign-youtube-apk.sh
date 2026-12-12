@@ -50,11 +50,17 @@ if bundle.get("repository") != "https://gitlab.com/revanced/revanced-patches" or
     raise SystemExit("Stage provenance does not identify the pinned official patch source.")
 if not re.fullmatch(r"[0-9a-f]{64}", bundle.get("rvpSha256", "")) or not re.fullmatch(r"[0-9a-f]{64}", source.get("sha256", "")):
     raise SystemExit("Stage provenance is missing a source or patch-bundle checksum.")
-if verified.get("sourceApkSignatureVerified") is not True or verified.get("googleCertificateMatch") is not True or verified.get("cliSignatureAndAttestationVerified") is not True or verified.get("verificationBypassUsed") is not False or verified.get("nativeLibrariesPreserved") is not True:
-    raise SystemExit("Required source, CLI, no-bypass, or architecture verification is missing.")
-required_features = ("customBranding", "stablePackageIdentity", "officialGmsCoreSupport", "disableSentryTelemetry", "predictiveBackGesture", "monotonicVersionCode", "safetySensitiveExclusionsApplied")
+if verified.get("sourceApkSignatureVerified") is not True or verified.get("googleCertificateMatch") is not True or verified.get("cliSignatureAndAttestationVerified") is not True or verified.get("verificationBypassUsed") is not False or verified.get("nativeLibrariesPreserved") is not True or verified.get("updaterClassesAndManifestVerified") is not True:
+    raise SystemExit("Required source, CLI, no-bypass, architecture, or updater integration verification is missing.")
+required_features = ("customBranding", "stablePackageIdentity", "officialGmsCoreSupport", "disableSentryTelemetry", "predictiveBackGesture", "monotonicVersionCode", "inAppUpdater", "inAppUpdaterPatchEmbedded", "safetySensitiveExclusionsApplied")
 if features.get("upstreamDefaultEnabledPatches") is not True or any(features.get(name) is not True for name in required_features):
     raise SystemExit("The approved ReForge feature profile is incomplete.")
+if features.get("inAppUpdater") is not True or features.get("inAppUpdaterPatchEmbedded") is not True:
+    raise SystemExit("The ReForge updater patch is not embedded in the signed release candidate.")
+if not isinstance(features.get("inAppUpdaterClientIdConfigured"), bool):
+    raise SystemExit("Updater GitHub App client ID configuration status is not recorded.")
+if features.get("inAppUpdaterDeviceTested") is not False:
+    raise SystemExit("Device runtime testing must remain explicitly unverified until tested on a real device.")
 if stage.get("packageName") != "app.youtube.reforge" or stage.get("versionName") != "20.40.45" or stage.get("sha256") != sys.argv[2]:
     raise SystemExit("Stage APK package, version, or checksum differs from its provenance.")
 if not isinstance(source.get("versionCode"), int) or not isinstance(stage.get("versionCode"), int) or not isinstance(stage.get("minSdk"), int) or not stage.get("abis"):
@@ -189,3 +195,4 @@ if [[ -f "$STAGE.patch.log" ]]; then install -m 0644 "$STAGE.patch.log" "$OUTPUT
 echo "Created signed YouTube ReForge APK: $OUTPUT"
 echo "SHA-256: $OUTPUT_SHA256"
 echo "Signing certificate SHA-256: $ACTUAL_CERT"
+
