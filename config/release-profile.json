@@ -18,7 +18,8 @@
     "GmsCore support",
     "Change version code",
     "Disable Sentry telemetry",
-    "Predictive back gesture"
+    "Predictive back gesture",
+    "ReForge updater"
   ],
   "versionCodeStrategy": {
     "formula": "2000000000 + GitHub Actions run_number",
@@ -44,7 +45,7 @@
     "Spoof root of trust",
     "Set target SDK version 34"
   ],
-  "selectionPolicy": "Use upstream default-enabled stable patches. Explicitly enable the identity, branding, GmsCore, monotonic versioning, and privacy/Android 13 back-gesture patches above. Explicitly disable the documented safety-sensitive patches. Keep all other upstream use=false patches off. Let the official CLI enforce version fingerprints and declared dependencies.",
+  "selectionPolicy": "Use upstream default-enabled stable patches. Explicitly enable the identity, branding, GmsCore, monotonic versioning, privacy/Android 13 back-gesture, and separately attributed ReForge updater patches above. Explicitly disable the documented safety-sensitive patches. Keep all other upstream use=false patches off. Let the official CLI enforce version fingerprints and declared dependencies.",
   "optionalPatchDispositions": {
     "Hide ADB status": "Excluded because it conceals enabled developer/ADB state without providing a required YouTube feature.",
     "Hide app icon": "Excluded because it conflicts with ReForge launcher branding and app identification.",
@@ -55,5 +56,5 @@
     "Remove share targets": "Excluded because it removes useful Android sharing integration.",
     "Change version code": "Enabled with 2000000000 plus the monotonic workflow run number; the build checks signed 32-bit range and requires a value above the source versionCode."
   },
-  "settingsPolicy": "Preserve upstream patch defaults and user-configurable ReVanced settings; only set app identity, branding, GmsCore compatibility, and monotonic release versionCode at patch time."
+  "settingsPolicy": "Preserve upstream patch defaults and user-configurable ReVanced settings; only set app identity, branding, GmsCore compatibility, monotonic release versionCode, and the owner-authorized updater entry at patch time. The updater is disabled until a public GitHub App client ID is configured; it never embeds a client secret or private repository token."
 }

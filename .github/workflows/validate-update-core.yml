@@ -80,7 +80,8 @@ jobs:
           assert profile['application']['packageName'] == 'app.youtube.reforge'
           assert profile['explicitlyEnabled'] == [
               'Change package name', 'Custom branding', 'GmsCore support',
-              'Change version code', 'Disable Sentry telemetry', 'Predictive back gesture'
+              'Change version code', 'Disable Sentry telemetry', 'Predictive back gesture',
+              'ReForge updater'
           ]
           assert profile['versionCodeStrategy']['formula'] == '2000000000 + GitHub Actions run_number'
           assert 'Preserve upstream patch defaults and user-configurable ReVanced settings' in profile['settingsPolicy']

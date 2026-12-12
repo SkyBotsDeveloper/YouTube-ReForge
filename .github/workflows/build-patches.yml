@@ -7,6 +7,13 @@ on:
     paths:
       - 'UPSTREAM_PINS.json'
       - 'patches/**'
+      - 'updater/core/**'
+      - 'updater/android/**'
+      - 'updater/revanced-extension/**'
+      - 'scripts/build-revanced-patches.sh'
+      - 'config/release-profile.json'
+      - 'FEATURE_MATRIX.md'
+      - 'SOURCE_NOTICES.md'
 
 permissions:
   contents: read
@@ -67,6 +74,8 @@ jobs:
 
       - name: Build bundle and source archive
         shell: bash
+        env:
+          REFORGE_GITHUB_APP_CLIENT_ID: ${{ vars.REFORGE_GITHUB_APP_CLIENT_ID }}
         run: |
           export ANDROID_SDK_ROOT="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
           export REFORGE_OUTPUT_DIR="$GITHUB_WORKSPACE/.work/output"

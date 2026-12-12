@@ -178,9 +178,12 @@ public final class UpdateCoreSelfTest {
         HttpsAuthorizationProvider provider = authorization.provider(Clock.fixed(NOW.plusSeconds(20), ZoneOffset.UTC));
         URI privateAsset = URI.create("https://api.github.com/repos/SkyBotsDeveloper/YouTube-ReForge/releases/assets/12345");
         require(token.equals(provider.bearerToken(privateAsset)), "short-lived token was not restricted to the private asset endpoint");
-        require(provider.bearerToken(URI.create("https://api.github.com/repos/SkyBotsDeveloper/YouTube-ReForge/contents/README.md")) == null
+        URI latestRelease = URI.create("https://api.github.com/repos/SkyBotsDeveloper/YouTube-ReForge/releases/latest");
+        require(token.equals(provider.bearerToken(latestRelease)), "short-lived token was not available for the pinned latest-release lookup");
+        require(provider.bearerToken(URI.create("https://api.github.com/repos/SkyBotsDeveloper/YouTube-ReForge/releases/tags/v1")) == null
+                        && provider.bearerToken(URI.create("https://api.github.com/repos/SkyBotsDeveloper/YouTube-ReForge/contents/README.md")) == null
                         && provider.bearerToken(URI.create("https://release-assets.githubusercontent.com/a?sig=x")) == null,
-                "private GitHub token escaped the asset API request");
+                "private GitHub token escaped the release discovery/asset API routes");
         require(!authorization.toString().contains(token), "authorization string representation disclosed its token");
         try {
             authorization.provider(Clock.fixed(NOW.plusSeconds(28820), ZoneOffset.UTC)).bearerToken(privateAsset);

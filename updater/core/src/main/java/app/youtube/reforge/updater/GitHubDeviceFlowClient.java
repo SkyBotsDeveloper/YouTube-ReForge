@@ -297,7 +297,7 @@ public final class GitHubDeviceFlowClient {
         public HttpsAuthorizationProvider provider(Clock clock) {
             if (clock == null) throw new IllegalArgumentException("Clock must not be null.");
             return endpoint -> {
-                if (!GitHubPrivateReleasePolicy.isPrivateReleaseAssetEndpoint(endpoint)) return null;
+                if (!GitHubPrivateReleasePolicy.isAuthenticatedPrivateReleaseEndpoint(endpoint)) return null;
                 if (!expiresAt.isAfter(clock.instant())) throw new IOException("GitHub access token expired; authorize again.");
                 return accessToken;
             };

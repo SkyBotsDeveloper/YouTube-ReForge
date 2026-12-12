@@ -25,3 +25,13 @@ Record only the device manufacturer/model, Android version/API, ABI, whether Goo
 For each item record pass, fail, or not applicable, plus a short symptom and timestamp. Do not treat unavailable SponsorBlock/Dislike services, paid YouTube features, or unsupported OS behavior as ReForge regressions without checking their upstream service/device requirements. Stop account testing if the sign-in flow is unexpected or asks ReForge to collect credentials.
 
 This checklist does not replace the automated signature, manifest, ABI, provenance, or updater security checks. No runtime or manufacturer compatibility is claimed until a real result is recorded for that device.
+
+## Updater-enabled candidate (only after a verified rebuild)
+
+- [ ] Confirm the GitHub App authorization shows its one-time code and identifies the private ReForge repository; deny/cancel and confirm no asset is fetched.
+- [ ] Complete GitHub's device flow, check that the latest stable private release metadata displays its version, SHA-256, and certificate, and cancel to confirm the temporary APK is removed.
+- [ ] On an owner-authorized test account, repeat and approve the update; verify Android's unknown-source settings requirement when applicable and its normal package-install confirmation. Do not bypass either prompt.
+- [ ] Confirm a valid update can be offered, while tampered metadata, mismatched package/certificate/ABI, invalid or tampered metadata, and downgrade releases are rejected by automated checks before device use.
+- [ ] Revoke GitHub App authorization after the check and confirm a new update check requires fresh user authorization.
+
+This section does not apply to RC 1, which contains no updater code. Do not upload a proprietary YouTube APK to a public website or public release.

@@ -1,0 +1,6 @@
+<app id="youtube">
+    <patch id="misc.settings.reforgeUpdaterPatch">
+        <string name="reforge_updater_title" translatable="false">YouTube ReForge updates</string>
+        <string name="reforge_updater_summary" translatable="false">Check for a signed private update</string>
+    </patch>
+</app>

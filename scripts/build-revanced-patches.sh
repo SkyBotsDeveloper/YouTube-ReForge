@@ -118,6 +118,104 @@ if ! python3 "$ROOT/scripts/compare-feature-matrix.py" "$ROOT/FEATURE_MATRIX.md"
   exit 1
 fi
 
+# Add the separate ReForge-owned updater extension only after the upstream
+# catalog is reconciled. This keeps the official 87-patch inventory distinct
+# while producing an explicitly branded derivative bundle.
+REFORGE_OVERLAY_COMMIT="${GITHUB_SHA:-}"
+[[ "$REFORGE_OVERLAY_COMMIT" =~ ^([[:xdigit:]]{40}|[[:xdigit:]]{64})$ ]] || {
+  echo 'The ReForge updater overlay must be built from an immutable Git commit.' >&2
+  exit 1
+}
+OVERLAY_MANIFEST_SHA256="$(python3 - "$ROOT" "$PATCHES_DIR" "$REFORGE_OVERLAY_COMMIT" <<'PY'
+import hashlib, json, pathlib, shutil, sys
+import os, re
+
+root, upstream, commit = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2]), sys.argv[3].lower()
+files = []
+
+def copy_file(source, destination, relative):
+    if not source.is_file():
+        raise SystemExit(f"Required ReForge updater source is missing: {source}")
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(source, destination)
+    files.append({"path": relative, "sha256": hashlib.sha256(source.read_bytes()).hexdigest()})
+
+copy_file(root / "patches/reforge-updater/ReForgeUpdaterPatch.kt",
+          upstream / "patches/src/main/kotlin/app/revanced/patches/youtube/reforge/ReForgeUpdaterPatch.kt",
+          "patches/reforge-updater/ReForgeUpdaterPatch.kt")
+copy_file(root / "updater/revanced-extension/build.gradle.kts",
+          upstream / "extensions/reforge-updater/build.gradle.kts",
+          "updater/revanced-extension/build.gradle.kts")
+copy_file(root / "updater/revanced-extension/src/main/AndroidManifest.xml",
+          upstream / "extensions/reforge-updater/src/main/AndroidManifest.xml",
+          "updater/revanced-extension/src/main/AndroidManifest.xml")
+for base in (root / "updater/core/src/main/java/app/youtube/reforge/updater",
+             root / "updater/android/src/main/java/app/youtube/reforge/updater"):
+    for source in sorted(base.glob("*.java")):
+        relative = source.relative_to(root).as_posix()
+        copy_file(source,
+                  upstream / "extensions/reforge-updater/src/main/java/app/youtube/reforge/updater" / source.name,
+                  relative)
+
+# A GitHub OAuth App's client ID is public configuration, not a credential.
+# Never accept a client secret or arbitrary source text through this variable.
+client_id = os.environ.get("REFORGE_GITHUB_APP_CLIENT_ID", "").strip()
+if client_id and not re.fullmatch(r"Iv1\.[A-Za-z0-9]{8,128}", client_id):
+    raise SystemExit("REFORGE_GITHUB_APP_CLIENT_ID must be a public GitHub App OAuth client ID, not a token or secret.")
+config_path = upstream / "extensions/reforge-updater/src/main/java/app/youtube/reforge/updater/ReForgeUpdaterConfig.java"
+config = config_path.read_text(encoding="utf-8")
+placeholder = 'public static final String GITHUB_APP_CLIENT_ID = "";'
+if config.count(placeholder) != 1:
+    raise SystemExit("Updater client ID placeholder is missing or duplicated in the extension source.")
+config = config.replace(placeholder,
+                        'public static final String GITHUB_APP_CLIENT_ID = "' + client_id + '";', 1)
+config_path.write_text(config, encoding="utf-8")
+files.append({"path": "generated updater client ID configuration",
+              "sha256": hashlib.sha256(config_path.read_bytes()).hexdigest()})
+
+snippet = root / "patches/reforge-updater/strings.xml"
+lines = snippet.read_text(encoding="utf-8").strip().splitlines()
+if len(lines) < 3 or lines[0].strip() != '<app id="youtube">' or lines[-1].strip() != "</app>":
+    raise SystemExit("ReForge updater resource block has an unexpected XML wrapper.")
+strings_path = upstream / "patches/src/main/resources/addresources/values/strings.xml"
+strings = strings_path.read_text(encoding="utf-8")
+needle = '    <app id="youtube">\n'
+if strings.count(needle) != 1 or '<patch id="misc.settings.reforgeUpdaterPatch">' in strings:
+    raise SystemExit("The pinned source YouTube resource block is missing, duplicated, or already modified.")
+inner = "\n".join("        " + line for line in lines[1:-1]) + "\n"
+strings_path.write_text(strings.replace(needle, needle + inner, 1), encoding="utf-8")
+files.append({"path": "patches/reforge-updater/strings.xml",
+              "sha256": hashlib.sha256(snippet.read_bytes()).hexdigest()})
+
+gradle_path = upstream / "patches/build.gradle.kts"
+gradle = gradle_path.read_text(encoding="utf-8")
+replacements = {
+    'name = "ReVanced Patches"': 'name = "YouTube ReForge Patches"',
+    'description = "Patches for ReVanced"': 'description = "ReVanced Patches 6.1.0 with the GPL-3.0 ReForge updater extension"',
+    'source = "git@github.com:revanced/revanced-patches.git"': 'source = "https://github.com/SkyBotsDeveloper/YouTube-ReForge"',
+    'author = "ReVanced"': 'author = "ReVanced contributors; YouTube ReForge"',
+    'contact = "patches@revanced.app"': 'contact = "See the YouTube ReForge project repository"',
+    'website = "https://revanced.app"': 'website = "https://github.com/SkyBotsDeveloper/YouTube-ReForge"',
+}
+for old, new in replacements.items():
+    if gradle.count(old) != 1:
+        raise SystemExit(f"Could not uniquely update derivative bundle metadata: {old}")
+    gradle = gradle.replace(old, new, 1)
+gradle_path.write_text(gradle, encoding="utf-8")
+files.append({"path": "patches/build.gradle.kts derivative metadata",
+              "sha256": hashlib.sha256(gradle_path.read_bytes()).hexdigest()})
+
+files.sort(key=lambda item: item["path"])
+manifest = {"schema": "youtube-reforge-updater-overlay/v1", "sourceCommit": commit,
+            "license": "GPL-3.0-only", "officialReVancedSourceCommit": "015fe10a23ea5b919a3fda6e7da2c176517ae75d",
+            "githubAppClientIdConfigured": bool(client_id),
+            "files": files}
+manifest_bytes = (json.dumps(manifest, indent=2, sort_keys=True) + "\n").encode()
+(upstream / "YOUTUBE_REFORGE_UPDATER_OVERLAY.json").write_bytes(manifest_bytes)
+print(hashlib.sha256(manifest_bytes).hexdigest())
+PY
+)"
+
 export ANDROID_HOME="$SDK_ROOT"
 export ANDROID_SDK_ROOT="$SDK_ROOT"
 export REFORGE_LOCAL_MAVEN="$LOCAL_MAVEN"
@@ -151,7 +249,7 @@ tar -C "$WORK" \
   official-revanced-patches official-patches-gradle-plugin official-protobuf-gradle-plugin
 
 sha256sum "$OUT/$RVP_NAME" "$OUT/revanced-patches-corresponding-source.tar.gz" > "$OUT/SHA256SUMS"
-python3 - "$OUT" "$RVP_NAME" "$PATCHES_COMMIT" "$PATCHES_VERSION" "$PATCH_PLUGIN_COMMIT" "$PATCH_PLUGIN_VERSION" "$CLI_COMMIT" "$CLI_VERSION" "$CLI_SHA256" "$GRADLE_VERSION" "$GRADLE_SHA256" "$ANDROID_PLATFORM" "$ANDROID_BUILD_TOOLS" "$PROTOBUF_PLUGIN_COMMIT" <<'PY'
+python3 - "$OUT" "$RVP_NAME" "$PATCHES_COMMIT" "$PATCHES_VERSION" "$PATCH_PLUGIN_COMMIT" "$PATCH_PLUGIN_VERSION" "$CLI_COMMIT" "$CLI_VERSION" "$CLI_SHA256" "$GRADLE_VERSION" "$GRADLE_SHA256" "$ANDROID_PLATFORM" "$ANDROID_BUILD_TOOLS" "$PROTOBUF_PLUGIN_COMMIT" "$REFORGE_OVERLAY_COMMIT" "$OVERLAY_MANIFEST_SHA256" <<'PY'
 import hashlib, json, pathlib, sys
 out = pathlib.Path(sys.argv[1])
 artifact = out / sys.argv[2]
@@ -160,6 +258,7 @@ data = {
   "schema": "youtube-reforge-build-provenance/v1",
   "artifact": {"file": artifact.name, "sha256": sha, "signed": False, "cli_provenance_verified": False},
   "patch_source": {"url": "https://gitlab.com/revanced/revanced-patches", "commit": sys.argv[3], "version": sys.argv[4], "license": "GNU GPL version 3"},
+  "reforge_updater_overlay": {"repository": "https://github.com/SkyBotsDeveloper/YouTube-ReForge", "source_commit": sys.argv[15], "manifest_sha256": sys.argv[16], "patch_name": "ReForge updater", "license": "GPL-3.0-only", "included_in_bundle": True},
   "patch_gradle_plugin": {"url": "https://github.com/ReVanced/revanced-patches-gradle-plugin", "commit": sys.argv[5], "version": sys.argv[6], "local_maven_resolution_patch": True},
   "cli": {"url": "https://github.com/ReVanced/revanced-cli", "commit": sys.argv[7], "version": sys.argv[8], "jar_sha256": sys.argv[9]},
   "gradle": {"version": sys.argv[10], "distribution_sha256": sys.argv[11]},

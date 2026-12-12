@@ -173,3 +173,11 @@ The 23 deliberately disabled entries were: Disable Pairip license check; Disable
 ### Parser limits
 
 The scanner counts literal `bytecodePatch`, `resourcePatch`, and `filePatch` registrations in the audited source directories and extracts literal name/description strings, visible version strings, direct dependency names, and upstream `use=false` flags. It does not execute Kotlin, resolve generated metadata, enumerate dynamic option values, or infer runtime behavior. `Hex` uses `rawResourcePatch`, so it is separately enumerated from the official CLI/source archive. CI must compare the count and review newly unnamed declarations on upstream updates.
+
+## ReForge-owned extension (separate from the official catalog)
+
+This project adds one GPL-3.0-only patch after the official source inventory above has been reconciled. It is not an official ReVanced patch and is not included in the official 87-name count.
+
+| Patch | Compatibility | Direct dependencies | Disposition and constraints |
+| --- | --- | --- | --- |
+| ReForge updater | YouTube `20.40.45` only; Android API 28+ | `settingsPatch`, `addResourcesPatch`; extension `extensions/reforge-updater.rve` | Explicitly selected. Adds one entry in ReVanced Settings without replacing YouTube's interface. Uses one-time GitHub App Device Flow authorization and the exact private ReForge release route; checks signed metadata, package, version, signer certificate, SDK, ABI, and anti-downgrade policy before Android's user-approved PackageInstaller flow. It is not stable for release until the pinned patch build, signed RVP, no-bypass official CLI verification, patch application, and release signing all succeed. Requires an owner-configured public `REFORGE_GITHUB_APP_CLIENT_ID`; the client secret and user token are never embedded. |

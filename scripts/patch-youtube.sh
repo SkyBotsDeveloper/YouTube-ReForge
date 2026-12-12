@@ -65,7 +65,7 @@ if (target["commit"], target["version"], target["supportedYoutubeVersion"]) != t
     raise SystemExit("Release profile differs from the pinned official upstream.")
 if profile["application"]["packageName"] != "app.youtube.reforge":
     raise SystemExit("Unexpected ReForge application identity in the selected release profile.")
-enabled = ["Change package name", "Custom branding", "GmsCore support", "Change version code", "Disable Sentry telemetry", "Predictive back gesture"]
+enabled = ["Change package name", "Custom branding", "GmsCore support", "Change version code", "Disable Sentry telemetry", "Predictive back gesture", "ReForge updater"]
 if profile.get("explicitlyEnabled") != enabled:
     raise SystemExit("Release profile does not match the audited maximum safe feature set.")
 if profile.get("versionCodeStrategy", {}).get("formula") != "2000000000 + GitHub Actions run_number":
@@ -114,6 +114,7 @@ provenance = json.loads((root / "build-provenance.json").read_text(encoding="utf
 source = provenance.get("patch_source", {})
 artifact = provenance.get("artifact", {})
 verification = provenance.get("verification", {})
+overlay = provenance.get("reforge_updater_overlay", {})
 if (source.get("commit"), source.get("version"), source.get("license")) != (commit, version, "GNU GPL version 3"):
     raise SystemExit("RVP build provenance does not match the pinned official source.")
 if artifact.get("file") != f"revanced-patches-{version}.rvp" or not artifact.get("signed") or not artifact.get("cli_provenance_verified"):
@@ -123,6 +124,12 @@ if artifact.get("sha256") != rvp_digest:
     raise SystemExit("RVP digest does not match the build provenance record.")
 if verification.get("official_cli_signature_and_provenance_verified") is not True or verification.get("cli_bypass_used") is not False:
     raise SystemExit("Build provenance lacks successful no-bypass official CLI verification.")
+if (not re.fullmatch(r"(?:[0-9a-f]{40}|[0-9a-f]{64})", overlay.get("source_commit", ""))
+        or overlay.get("patch_name") != "ReForge updater"
+        or overlay.get("license") != "GPL-3.0-only"
+        or overlay.get("included_in_bundle") is not True
+        or not re.fullmatch(r"[0-9a-f]{64}", overlay.get("manifest_sha256", ""))):
+    raise SystemExit("Signed patch bundle lacks the pinned ReForge updater overlay provenance.")
 PY
 
 actual_cli_sha="$(sha256sum "$CLI" | awk '{print $1}')"
@@ -150,7 +157,7 @@ java -jar "$CLI" list-patches \
     die 'Official CLI trust verification or patch catalog load failed.'
   }
 for patch in 'Change package name' 'Custom branding' 'GmsCore support' \
-  'Change version code' 'Disable Sentry telemetry' 'Predictive back gesture' \
+  'Change version code' 'Disable Sentry telemetry' 'Predictive back gesture' 'ReForge updater' \
   'Disable Pairip license check' 'Export all activities' 'Spoof build info' \
   'Spoof SIM provider' 'Spoof Wi-Fi connection' 'Custom network security' \
   'Enable Android debugging' 'Export internal data documents provider' \
@@ -253,6 +260,7 @@ PATCH_ARGS=(
   -e 'Change version code' "-OVersion code=$EXPECTED_REFORGE_VERSION_CODE"
   -e 'Disable Sentry telemetry'
   -e 'Predictive back gesture'
+  -e 'ReForge updater'
   -o "$WORK/patched-stage.apk" "$INPUT"
 )
 EXCLUDED_PATCHES=(
@@ -266,7 +274,7 @@ EXCLUDED_PATCHES=(
 for excluded_patch in "${EXCLUDED_PATCHES[@]}"; do
   PATCH_ARGS+=( -d "$excluded_patch" )
 done
-echo 'Applying upstream-default patches plus ReForge identity, GmsCore, privacy, back gesture, and monotonic versioning…'
+echo 'Applying upstream defaults plus ReForge identity, GmsCore, safe privacy settings, and the owner-authorized updater…'
 java -jar "$CLI" "${PATCH_ARGS[@]}" 2>&1 | tee "$WORK/patch.log"
 need_file "$WORK/patched-stage.apk"
 
@@ -346,11 +354,11 @@ if patch_count == 0:
 data = {
   "schema": "youtube-reforge-apk-provenance/v1",
   "source": {"fileName": pathlib.Path(source_name).name, "sha256": source_hash, "googleSignerCertificateSha256": google_cert, "verifiedSignerCertificateSha256": inspection["signerCertificateSha256"], "verifiedRotationLineage": inspection.get("verifiedRotationLineage", []), "signatureSchemesVerified": inspection["signatureSchemesVerified"], "sourceProvenance": inspection["sourceProvenance"], **props["source"]},
-  "patchBundle": {"repository": "https://gitlab.com/revanced/revanced-patches", "version": version, "commit": commit, "license": "GNU GPL version 3", "cli": "6.0.0", "cliJarSha256": cli_hash, "rvpSha256": hashlib.sha256(pathlib.Path(rvp).read_bytes()).hexdigest(), "pgpSignatureSha256": hashlib.sha256(pathlib.Path(rvp_sig).read_bytes()).hexdigest(), "sigstoreAttestationSha256": hashlib.sha256(pathlib.Path(attestation).read_bytes()).hexdigest(), "pgpPublicKeySha256": hashlib.sha256(pathlib.Path(public_key).read_bytes()).hexdigest(), "profileSha256": hashlib.sha256(pathlib.Path(profile).read_bytes()).hexdigest()},
+  "patchBundle": {"repository": "https://gitlab.com/revanced/revanced-patches", "version": version, "commit": commit, "license": "GNU GPL version 3", "cli": "6.0.0", "cliJarSha256": cli_hash, "rvpSha256": hashlib.sha256(pathlib.Path(rvp).read_bytes()).hexdigest(), "pgpSignatureSha256": hashlib.sha256(pathlib.Path(rvp_sig).read_bytes()).hexdigest(), "sigstoreAttestationSha256": hashlib.sha256(pathlib.Path(attestation).read_bytes()).hexdigest(), "pgpPublicKeySha256": hashlib.sha256(pathlib.Path(public_key).read_bytes()).hexdigest(), "profileSha256": hashlib.sha256(pathlib.Path(profile).read_bytes()).hexdigest(), "reforgeUpdaterOverlay": provenance.get("reforge_updater_overlay")},
   "stage": {"fileName": pathlib.Path(output_name).name, "sha256": output_hash, **props["stage"]},
   "verification": {"sourceApkSignatureVerified": True, "googleCertificateMatch": True, "cliSignatureAndAttestationVerified": True, "verificationBypassUsed": False, "nativeLibrariesPreserved": True},
   "patchResults": {"appliedCount": patch_count, "appliedPatches": applied, "patchLogSha256": hashlib.sha256(pathlib.Path(patch_log_path).read_bytes()).hexdigest(), "explicitlyEnabled": profile_data["explicitlyEnabled"], "explicitlyDisabled": profile_data["explicitlyDisabled"], "releaseSequence": props["releaseSequence"], "versionCodeStrategy": props["versionCodeStrategy"], "settingsPolicy": profile_data["settingsPolicy"]},
-  "features": {"upstreamDefaultEnabledPatches": True, "customBranding": "Custom branding" in applied, "stablePackageIdentity": "Change package name" in applied, "officialGmsCoreSupport": "GmsCore support" in applied, "disableSentryTelemetry": "Disable Sentry telemetry" in applied, "predictiveBackGesture": "Predictive back gesture" in applied, "monotonicVersionCode": "Change version code" in applied, "safetySensitiveExclusionsApplied": True}
+  "features": {"upstreamDefaultEnabledPatches": True, "customBranding": "Custom branding" in applied, "stablePackageIdentity": "Change package name" in applied, "officialGmsCoreSupport": "GmsCore support" in applied, "disableSentryTelemetry": "Disable Sentry telemetry" in applied, "predictiveBackGesture": "Predictive back gesture" in applied, "monotonicVersionCode": "Change version code" in applied, "inAppUpdater": "ReForge updater" in applied, "safetySensitiveExclusionsApplied": True}
 }
 pathlib.Path(destination).write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
 PY
