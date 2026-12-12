@@ -14,6 +14,7 @@ CATALOG_SECTIONS = {
     "## YouTube-specific patches",
     "## Applicable shared patches",
     "## Universal patches",
+    "## Named raw-resource patches",
     "## Unnamed internal helper constructions",
 }
 METADATA_PREFIXES = (
@@ -70,6 +71,12 @@ def self_test() -> None:
 | Patch | Description | Version | Dependencies | ReForge disposition | Source |
 | --- | --- | --- | --- | --- | --- |
 
+## Named raw-resource patches
+
+| Patch | Description | Version | Dependencies | ReForge disposition | Source |
+| --- | --- | --- | --- | --- | --- |
+| Hex | Raw patch description | 1.0 | hexPatch | included | `raw.kt` |
+
 ## Unnamed internal helper constructions
 
 | Group | Source construct | Source line |
@@ -84,8 +91,12 @@ Profile notes
     assert catalog_projection(source) == catalog_projection(profile_change)
     source_change = source.replace("Source description", "Changed source description")
     assert catalog_projection(source) != catalog_projection(source_change)
+    raw_source_change = source.replace("Raw patch description", "Changed raw patch description")
+    assert catalog_projection(source) != catalog_projection(raw_source_change)
     missing_patch = source.replace("| Example | Source description | 1.0 | none | included by profile | `source.kt` |\n", "")
     assert catalog_projection(source) != catalog_projection(missing_patch)
+    missing_raw_patch = source.replace("| Hex | Raw patch description | 1.0 | hexPatch | included | `raw.kt` |\n", "")
+    assert catalog_projection(source) != catalog_projection(missing_raw_patch)
     print("Feature-matrix projection checks passed.")
 
 

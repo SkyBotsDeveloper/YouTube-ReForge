@@ -10,6 +10,7 @@ from pathlib import Path
 
 
 CALL_RE = re.compile(r"\b(bytecodePatch|resourcePatch|filePatch)\s*\(")
+RAW_RESOURCE_CALL_RE = re.compile(r"\brawResourcePatch\s*\(")
 STRING_RE = re.compile(r'"(?:\\.|[^"\\])*"')
 VERSION_RE = re.compile(r"\b\d{2,3}\.\d{1,3}\.\d{1,3}\b")
 PATCH_ROOT = Path("patches/src/main/kotlin/app/revanced/patches")
@@ -239,6 +240,7 @@ def main() -> None:
     rows: list[tuple[str, dict[str, str]]] = []
     unnamed_rows: list[tuple[str, str, int, str]] = []
     calls = 0
+    raw_resource_calls = 0
     unnamed = 0
     for group in ("youtube", "shared", "all"):
         for path in sorted((root / group).rglob("*.kt")):
@@ -253,12 +255,24 @@ def main() -> None:
                     continue
                 patch["disposition"] = patch_disposition(group, patch["name"], patch["default"] == "upstream use=false")
                 rows.append((group, patch))
+            if group == "all":
+                for match in RAW_RESOURCE_CALL_RE.finditer(source):
+                    raw_resource_calls += 1
+                    patch = parse_patch(source, match, Path(rel))
+                    if patch is None:
+                        unnamed += 1
+                        unnamed_rows.append(("raw-resource", rel, source.count("\n", 0, match.start()) + 1, match.group(1)))
+                        continue
+                    patch["disposition"] = patch_disposition(group, patch["name"], patch["default"] == "upstream use=false")
+                    rows.append(("raw-resource", patch))
 
     unique = {(group, item["name"]) for group, item in rows}
     if len(rows) != len(unique):
         duplicates = sorted(f"{group}/{name}" for group, name in unique if sum(1 for g, p in rows if g == group and p["name"] == name) > 1)
         raise SystemExit("Duplicate literal patch names: " + ", ".join(duplicates))
     counts = {group: sum(1 for candidate, _ in rows if candidate == group) for group in ("youtube", "shared", "all")}
+    raw_resource_count = sum(1 for group, _ in rows if group == "raw-resource")
+    raw_resource_word = "patch" if raw_resource_count == 1 else "patches"
     if not counts["youtube"] or not counts["shared"] or not counts["all"]:
         raise SystemExit(f"Unexpected empty patch group: {counts}")
 
@@ -267,7 +281,7 @@ def main() -> None:
         "",
         "**Audited source:** [official ReVanced Patches on GitLab](https://gitlab.com/revanced/revanced-patches), GNU GPL version 3 per the upstream README, stable `main`.",
         f"**Pinned commit:** `{args.commit}`; source version `{args.patch_version}`; compatible toolchain target: official ReVanced CLI `{args.cli_version}` / Patcher 22.",
-        f"**Inventory:** {counts['youtube']} YouTube + {counts['shared']} shared + {counts['all']} universal named DSL patch declarations = {len(rows)} total. The source also contains {unnamed} unnamed helper patch constructions, listed below; they provide internal dependencies and are not standalone catalog entries.",
+        f"**Inventory:** {counts['youtube']} YouTube + {counts['shared']} shared + {counts['all']} universal named DSL patch declarations = {counts['youtube'] + counts['shared'] + counts['all']}; plus {raw_resource_count} named raw-resource {raw_resource_word} = {len(rows)} total. The source also contains {unnamed} unnamed helper patch constructions, listed below; they provide internal dependencies and are not standalone catalog entries.",
         "",
         "This is a static source inventory, not an official CLI listing. CI compiles the pinned source and records the `.rvp` digest, while signature/provenance trust and patch applicability to a genuine input APK remain separate checks. The CI artifact is unsigned and unattested until an approved trust root is configured. ReForge does not use the CLI `--bypass-verification` option. The disposition column describes the proposed ReForge profile; `excluded` means the patch is not selected for a future app build. The official patcher enforces package/version fingerprints and declared dependencies against the input APK.",
         "",
@@ -306,6 +320,19 @@ def main() -> None:
                 f"[`{patch['path']}`](https://gitlab.com/revanced/revanced-patches/-/blob/{args.commit}/{patch['path']})",
             ]) + " |")
 
+    lines.extend(["", "## Named raw-resource patches", "", "| Patch | Description | Source version list | Direct dependencies | ReForge profile disposition | Source |", "| --- | --- | --- | --- | --- | --- |"])
+    for group, patch in rows:
+        if group != "raw-resource":
+            continue
+        lines.append("| " + " | ".join([
+            patch["name"].replace("|", "\\|"),
+            (patch["description"] or "No literal description").replace("|", "\\|").replace("\r", " "),
+            patch["compatibility"].replace("|", "\\|"),
+            patch["dependencies"].replace("|", "\\|"),
+            patch["disposition"].replace("|", "\\|"),
+            f"[`{patch['path']}`](https://gitlab.com/revanced/revanced-patches/-/blob/{args.commit}/{patch['path']})",
+        ]) + " |")
+
     lines.extend(["", "## Unnamed internal helper constructions", "", "These helper constructions are used by named patches for shared hooks, settings, resource edits, version checks, or reusable behavior. They have no literal catalog name in this source snapshot and are not exposed as standalone entries by the patch DSL.", "", "| Group | Source construct | Source line |", "| --- | --- | --- |"])
     for group, path, line_no, api in unnamed_rows:
         lines.append(f"| {group} | `{api}` in [`{path}`](https://gitlab.com/revanced/revanced-patches/-/blob/{args.commit}/{path}#L{line_no}) | {line_no} |")
@@ -333,12 +360,12 @@ def main() -> None:
         "",
         "### Parser limits",
         "",
-        "The scanner counts literal `bytecodePatch`, `resourcePatch`, and `filePatch` registrations in the three audited source directories and extracts literal name/description strings, visible version strings, direct dependency names, and upstream `use=false` flags. It does not execute Kotlin, resolve generated metadata, enumerate dynamic option values, or infer runtime behavior. CI must compare the count and review newly unnamed declarations on upstream updates.",
+        "The scanner counts literal `bytecodePatch`, `resourcePatch`, and `filePatch` registrations in the three audited source directories and separately enumerates named `rawResourcePatch` declarations in the universal source directory. It extracts literal name/description strings, visible version strings, direct dependency names, and upstream `use=false` flags. It does not execute Kotlin, resolve generated metadata, enumerate dynamic option values, or infer runtime behavior. CI must compare the count and review newly unnamed declarations on upstream updates.",
         "",
     ])
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text("\n".join(lines), encoding="utf-8")
-    print(f"Wrote {args.output}: {counts}, total={len(rows)}, calls={calls}, unnamed={unnamed}")
+    print(f"Wrote {args.output}: {counts}, raw-resource={raw_resource_count}, total={len(rows)}, calls={calls}, raw-resource-calls={raw_resource_calls}, unnamed={unnamed}")
 
 
 if __name__ == "__main__":
