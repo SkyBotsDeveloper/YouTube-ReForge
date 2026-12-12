@@ -99,7 +99,10 @@ jobs:
           [[ -n "$sdk_root" ]] || { echo 'Android command-line tools are missing from the runner.' >&2; exit 1; }
           sdkmanager="$(find "$sdk_root/cmdline-tools" -type f -name sdkmanager -path '*/bin/sdkmanager' -print -quit 2>/dev/null || true)"
           [[ -x "$sdkmanager" ]] || { echo 'sdkmanager is unavailable on this runner.' >&2; exit 1; }
-          yes | "$sdkmanager" --sdk_root="$sdk_root" --licenses >/dev/null
+          yes | "$sdkmanager" --sdk_root="$sdk_root" --licenses >/dev/null || {
+            sdk_status=${PIPESTATUS[1]}
+            [[ "$sdk_status" -eq 0 ]] || exit "$sdk_status"
+          }
           "$sdkmanager" --sdk_root="$sdk_root" 'platforms;android-34' >/dev/null
           classes="$RUNNER_TEMP/reforge-android-classes"
           mkdir -p "$classes"
