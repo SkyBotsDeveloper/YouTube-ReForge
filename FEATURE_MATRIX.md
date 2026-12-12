@@ -4,7 +4,7 @@
 **Pinned commit:** `015fe10a23ea5b919a3fda6e7da2c176517ae75d`; source version `6.1.0`; compatible toolchain target: official ReVanced CLI `6.0.0` / Patcher 22.
 **Inventory:** 51 YouTube + 11 shared + 24 universal named DSL patch declarations = 86 total. The source also contains 27 unnamed helper patch constructions, listed below; they provide internal dependencies and are not standalone catalog entries.
 
-This is a static source inventory, not an official CLI listing. CI compiled the pinned source and records the `.rvp` digest, while signature/provenance trust and patch applicability remain separate checks. The retained CI bundle is unsigned and unattested until the existing signer secrets are configured. ReForge does not use the CLI `--bypass-verification` option. The disposition column describes the current profile; no APK patch run has succeeded. The owner-supplied APK is technically inspected but its APKMirror source has not been approved as an authorized Google Play route. The official patcher must enforce package/version fingerprints and declared dependencies against the input APK.
+This is a static source inventory, not an official CLI listing. CI compiled the pinned source and records the `.rvp` digest, while signature/provenance trust and patch applicability remain separate checks. The retained CI bundle is unsigned and unattested until the existing signer secrets are configured. ReForge does not use the CLI `--bypass-verification` option. The disposition column describes the current profile; no APK patch run has succeeded. The owner-supplied APK has passed structural and cryptographic checks. ReVanced's official FAQ lists APKMirror as a source for full APKs; this supports using the verified file as a local patch input, but does not itself grant redistribution rights. The official patcher must enforce package/version fingerprints and declared dependencies against the input APK.
 
 Stable source declares YouTube 20.40.45 as its highest supported YouTube version. The same maximum appears in the active `dev` branch snapshot, so choosing prerelease `dev` would not solve current-version compatibility. No YouTube binary is bundled or publicly redistributed by this project.
 
@@ -159,7 +159,7 @@ These helper constructions are used by named patches for shared hooks, settings,
 | Google account / GmsCore | GmsCore support | Present; official GmsCore is a separate dependency and actual login is untested. |
 | ReForge identity | Custom branding; Change package name | Configured as `YouTube ReForge` / `app.youtube.reforge`; not yet applied to an APK. |
 | Update ordering | Change version code | Configured as 2,000,000,000 plus the monotonic workflow run number and checked to exceed the source versionCode; not yet applied to an APK. |
-| Current YouTube versions | Source maximum is 20.40.45 | The supplied owner APK reports 20.40.45, but APKMirror is not a verified Google Play source and the build remains blocked under project source policy. |
+| Current YouTube versions | Pinned stable source maximum is 20.40.45 | `inputs/youtube.apk` matches 20.40.45, package, versionCode, minSdk, standalone format, all four ABIs, and the pinned signer/rotation chain. Patch application is not yet run. |
 
 ### Exclusions and defaults
 
