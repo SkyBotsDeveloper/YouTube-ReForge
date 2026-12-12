@@ -20,9 +20,9 @@ Morphe, Anddea/RVX, LibreTube, and NewPipe were investigated. Morphe covers newe
 | Local workspace Git metadata | No writable `.git` directory; project updates are synchronized through the authorized connected GitHub API. |
 | Private GitHub repository | `SkyBotsDeveloper/YouTube-ReForge`, default branch `main`; repository remains private. |
 | Initial D: free space | 174.85 GB reported during the original inspection. |
-| Current D: free space | 187,326,562,304 bytes (174.45 GiB); no large disposable build tree remains. |
+| Current D: free space | 187,326,541,824 bytes (174.46 GiB); no large disposable build tree remains. |
 | Owner-supplied original APK | `inputs/youtube.apk`, 169,541,734 bytes (161.7 MiB); one verified copy, original bytes unchanged. |
-| Local source/configuration footprint | 394,048 bytes (0.376 MiB across 46 files, excluding ignored secrets, inputs, outputs, .work, and the preserved New folder); no patch-stage or release APK exists. |
+| Local source/configuration footprint | 410,954 bytes (0.392 MiB across 47 files, excluding ignored secrets, inputs, outputs, `.work`, and the preserved `New folder`); no patch-stage or release APK exists. |
 | Java | Temurin OpenJDK 17.0.20, reused. |
 | Gradle | Pinned 9.3.1 was staged under ignored `.work` for diagnosis, SHA-256 verified, then removed. |
 | Android SDK junction | `C:\Users\strad\AppData\Local\Android\Sdk` points to missing `D:\CDriveRelocated\AndroidSDK`. It was inspected and not modified. |
@@ -30,10 +30,11 @@ Morphe, Anddea/RVX, LibreTube, and NewPipe were investigated. Morphe covers newe
 | Temporary SDK used for diagnosis | Android command-line tools, platform 34, Build Tools 34.0.0 and 36.0.0 were staged under ignored `.work`, not installed into the broken junction, and removed after CI succeeded. |
 | Full SDK requirement | Not needed by the official CLI to patch an APK. Platform 34 and Build Tools 36 are required to compile the official patch bundle. The cloud script installs only those packages on an ephemeral runner. |
 | Local GitHub and GitLab DNS | Earlier terminal probes reported name-resolution failures. This turn's sandbox denied Resolve-DnsName; it cannot distinguish sandbox restrictions from the owner's normal terminal. Authorized GitHub API and web connectors remain reachable. No DNS or security settings were changed and no host outage is inferred. |
+| Local shell syntax | Local Bash launch was denied by sandbox process restrictions. The latest Ubuntu GitHub Actions validation run checked the release scripts' Bash syntax successfully. |
 | Authenticated GitHub access | The connected GitHub API successfully read and updated private repository `SkyBotsDeveloper/YouTube-ReForge` with owner permissions. The laptop's local `gh auth status` was rechecked on 2026-12-12 and reports invalid cached credentials for all listed accounts; no `GH_TOKEN`/`GITHUB_TOKEN` environment credential is present. A noninteractive Git Credential Manager lookup with browser prompts disabled returned no cached credential. The connector does not expose Actions-secret writes. A local provisioning script is ready for `gh` after reauthentication. |
 | Broken Android SDK link | Target checked; missing target confirmed. Junction and unrelated files were left untouched. |
 
-The 3.63 GiB `.work` footprint was removed after the cloud build. The current source/configuration footprint is 0.287 MiB; D: has 174.85 GiB free. The CI build uses ephemeral runners and does not retain a second SDK, Gradle cache, or upstream checkout on the PC.
+The 3.63 GiB `.work` footprint was removed after the cloud build. The current source/configuration footprint is 0.392 MiB; D: has 174.46 GiB free. The CI build uses ephemeral runners and does not retain a second SDK, Gradle cache, or upstream checkout on the PC.
 
 ## Build implementation
 
