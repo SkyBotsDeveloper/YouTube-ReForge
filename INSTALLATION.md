@@ -1,8 +1,8 @@
 # Installation and GmsCore
 
-No YouTube ReForge APK has been produced. The owner-supplied APKMirror input was inspected, but it is not a verified Google Play source and has not been authorized for cloud transfer. The patch profile and signer pipeline have not run.
+No YouTube ReForge APK has been produced. The owner-supplied APKMirror input passed structural, integrity, signing-scheme, and rotation-lineage verification and is accepted as a local patch input under ReVanced's official full-APK source guidance. This does not itself authorize transferring Google's proprietary APK to cloud CI; the workflow requires an explicit rights confirmation for that.
 
-The selected stable official patch source supports YouTube 20.40.45. The owner-supplied APKMirror file matches package/version/minSdk/ABI expectations, but its source route and independent Google trust reference have not been established. Obtain an authorized complete APK before running the fail-closed patcher. The current terminal has no local apksigner or aapt. See BUILD_REPORT.md for exact owner actions.
+The selected stable official patch source supports YouTube 20.40.45. `inputs/youtube.apk` matches package/version/minSdk/standalone/ABI expectations and its verified signing lineage includes the Google legacy certificate fingerprint corroborated by APKMirror's YouTube listing and Google's asset links for Google Maps. Google has not been verified as publishing that fingerprint specifically for YouTube. The current terminal has no local `apksigner` or `aapt`; see BUILD_REPORT.md for remaining signing and cloud actions.
 
 The profile selects upstream-default-enabled compatible patches, Change package name, Custom branding, official GmsCore support, Change version code, Disable Sentry telemetry, and Predictive back gesture. It excludes the safety-sensitive features listed in FEATURE_MATRIX.md. The intended package is app.youtube.reforge, display name YouTube ReForge, and original UI is preserved; the icon source is branding/generate_icon.py. These profile settings are configured but have not been applied to an APK.
 
