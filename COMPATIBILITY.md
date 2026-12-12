@@ -2,7 +2,7 @@
 
 ## Verified upstream limits
 
-The selected official ReVanced Patches stable source is `6.1.0` at commit `015fe10a23ea5b919a3fda6e7da2c176517ae75d`. It declares YouTube package `com.google.android.youtube` support through version `20.40.45`. The current newer YouTube app is outside that declared support range. The `dev` branch observed for this audit is prerelease and has the same maximum.
+The project source pin is ReVanced Patches `6.1.0` at commit `015fe10a23ea5b919a3fda6e7da2c176517ae75d`; it declares package `com.google.android.youtube` support through `20.40.45`. The official [ReVanced Patches API](https://api.revanced.app/v5/patches) now reports stable `6.2.1`, but its source correspondence and target compatibility have not been verified. Therefore `20.40.45` is supported only by the pinned 6.1.0 source evidence, not asserted as the 6.2.1 target. The `dev` source observation is a prerelease.
 
 The patches source bundle compiles with the official CLI 6.0.0 / Patcher 22 toolchain. That compatibility is source/tool compatibility; it does not prove that every patch applies to every YouTube APK. The CLI checks the original APK's package, version, and patch fingerprints and must be allowed to reject mismatches.
 
@@ -25,4 +25,5 @@ The owner-supplied APK's manifest and native libraries have been inspected. Fina
 
 ## Update channels
 
-The current stable upstream pin supports YouTube through 20.40.45. The verified `inputs/youtube.apk` reports that version and includes all four ABIs. The ReVanced FAQ lists APKMirror as one source of full APKs. Output ABI preservation and device behavior have not yet been tested.
+The pinned 6.1.0 source supports YouTube through 20.40.45. The verified `inputs/youtube.apk` reports that version and includes all four ABIs. The ReVanced FAQ lists APKMirror as one source of full APKs. Output ABI preservation and device behavior have not yet been tested.
+
