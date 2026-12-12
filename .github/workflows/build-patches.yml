@@ -11,6 +11,8 @@ on:
       - 'updater/android/**'
       - 'updater/revanced-extension/**'
       - 'scripts/build-revanced-patches.sh'
+      - 'scripts/audit-patches.py'
+      - 'scripts/compare-feature-matrix.py'
       - 'config/release-profile.json'
       - 'FEATURE_MATRIX.md'
       - 'SOURCE_NOTICES.md'
