@@ -5,12 +5,8 @@ on:
   push:
     branches: [main]
     paths:
-      - 'FEATURE_MATRIX.md'
       - 'UPSTREAM_PINS.json'
-      - 'SOURCE_NOTICES.md'
       - 'patches/**'
-      - 'scripts/audit-patches.py'
-      - 'scripts/build-revanced-patches.sh'
 
 permissions:
   contents: read
@@ -199,5 +195,4 @@ jobs:
           path: .work/output/
           if-no-files-found: error
           retention-days: 90
-
 
