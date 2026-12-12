@@ -118,7 +118,7 @@ No explicit conflicts are declared in most patch blocks. Dependencies shown belo
 
 | Patch | Description | Source version list | Direct dependencies | ReForge profile disposition | Source |
 | --- | --- | --- | --- | --- | --- |
-| Hex | Replaces user-specified byte sequences in arbitrary APK files. | No explicit version list; patch fingerprints/dependencies decide | hexPatch | excluded: upstream default is off; arbitrary byte replacement has no required ReForge feature and can corrupt unrelated APK resources | [`patches/all/misc/hex/HexPatch.kt`](https://gitlab.com/revanced/revanced-patches/-/blob/015fe10a23ea5b919a3fda6e7da2c176517ae75d/patches/all/misc/hex/HexPatch.kt) |
+| Hex | Replaces a hexadecimal patterns of bytes of files in an APK. | No explicit version list; patch fingerprints/dependencies decide | hexPatch | excluded: upstream default is off; arbitrary byte replacement has no required ReForge feature and can corrupt unrelated APK resources | [`patches/all/misc/hex/HexPatch.kt`](https://gitlab.com/revanced/revanced-patches/-/blob/015fe10a23ea5b919a3fda6e7da2c176517ae75d/patches/all/misc/hex/HexPatch.kt) |
 
 ## Unnamed internal helper constructions
 
