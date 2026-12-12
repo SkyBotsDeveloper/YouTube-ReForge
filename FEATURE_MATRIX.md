@@ -1,12 +1,14 @@
-# Official ReVanced patch inventory
+# Pinned ReVanced patch inventory
 
 **Audited source:** [official ReVanced Patches on GitLab](https://gitlab.com/revanced/revanced-patches), GNU GPL version 3 per the upstream README, stable `main`.
 **Pinned commit:** `015fe10a23ea5b919a3fda6e7da2c176517ae75d`; source version `6.1.0`; compatible toolchain target: official ReVanced CLI `6.0.0` / Patcher 22.
 **Inventory:** 51 YouTube + 11 shared + 24 universal named DSL patch declarations = 86 total. The source also contains 27 unnamed helper patch constructions, listed below; they provide internal dependencies and are not standalone catalog entries.
 
+**Current-stable caveat (checked 2026-12-12):** The official [ReVanced Patches API](https://api.revanced.app/v5/patches) reports stable `v6.2.1`, newer than this source snapshot. Its published changelog adds `Dim Shorts player buttons` and includes two YouTube fixes ([release metadata](https://api.revanced.app/v5/patches)). The full 6.2.1 source/catalog and its compatibility with this YouTube APK have not been verified. The rows below enumerate the 6.1.0 pinned source only; do not treat the 86 count or dispositions as the current stable catalog.
+
 This is a static source inventory, not an official CLI listing. CI compiled the pinned source and records the `.rvp` digest, while signature/provenance trust and patch applicability remain separate checks. The retained CI bundle is unsigned and unattested until the existing signer secrets are configured. ReForge does not use the CLI `--bypass-verification` option. The disposition column describes the current profile; no APK patch run has succeeded. The owner-supplied APK has passed structural and cryptographic checks. ReVanced's official FAQ lists APKMirror as a source for full APKs; this supports using the verified file as a local patch input, but does not itself grant redistribution rights. The official patcher must enforce package/version fingerprints and declared dependencies against the input APK.
 
-Stable source declares YouTube 20.40.45 as its highest supported YouTube version. The same maximum appears in the active `dev` branch snapshot, so choosing prerelease `dev` would not solve current-version compatibility. No YouTube binary is bundled or publicly redistributed by this project.
+The pinned 6.1.0 source declares YouTube 20.40.45 as its highest supported version. The same maximum appears in the previously inspected `dev` branch snapshot, so that snapshot did not solve current-version compatibility. The newer API stable release's target remains unverified. No YouTube binary is bundled or publicly redistributed by this project.
 
 No explicit conflicts are declared in most patch blocks. Dependencies shown below are direct `dependsOn` references found in each block; transitive ordering and matching are delegated to the official patcher. Per-APK applicability and successful application must be confirmed from official CLI results for a source APK accepted under project policy.
 
@@ -168,3 +170,4 @@ The table names each excluded universal patch and gives its reason. The profile 
 ### Parser limits
 
 The scanner counts literal `bytecodePatch`, `resourcePatch`, and `filePatch` registrations in the three audited source directories and extracts literal name/description strings, visible version strings, direct dependency names, and upstream `use=false` flags. It does not execute Kotlin, resolve generated metadata, enumerate dynamic option values, or infer runtime behavior. CI must compare the count and review newly unnamed declarations on upstream updates.
+
