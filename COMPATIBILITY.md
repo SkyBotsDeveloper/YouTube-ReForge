@@ -21,8 +21,8 @@ No ReForge APK has been built. Android 9 / API 28 and newer remain requested tar
 | ReForge update client | Pure Java metadata/signature/download core compiles on JDK 17; Android API 28+ PackageInstaller adapter and manifest fragment passed a `javac` compile against Android API 34 in GitHub Actions. They are not integrated into an app module or runtime-tested. |
 | Universal device compatibility | Not claimed. Package version, Android APIs, device services, architecture, and vendor background restrictions vary. |
 
-Once an authorized original APK and trusted patch bundle are available, compatibility must be derived from the APK's manifest and native libraries, the official CLI's patch match report, the patched manifest, and the output artifact. A low `minSdkVersion` or one successful build cannot establish universal support.
+The owner-supplied APK's manifest and native libraries have been inspected. Final compatibility still must be derived from the official CLI patch match report, the patched manifest, and the signed output artifact. A low `minSdkVersion` or one successful build cannot establish universal support.
 
 ## Update channels
 
-The current stable upstream pin supports YouTube through 20.40.45. The owner-supplied APK reports that version and all four ABIs, but its APKMirror source is not approved under the project's authorized-source requirement.
+The current stable upstream pin supports YouTube through 20.40.45. The verified `inputs/youtube.apk` reports that version and includes all four ABIs. The ReVanced FAQ lists APKMirror as one source of full APKs. Output ABI preservation and device behavior have not yet been tested.
