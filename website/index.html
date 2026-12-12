@@ -22,6 +22,8 @@
         <a href="#features">Features</a>
         <a href="#compatibility">Compatibility</a>
         <a href="#release">Release</a>
+        <a href="#install">Install</a>
+        <a href="#history">History</a>
         <a href="#security">Security</a>
       </nav>
     </div>
@@ -111,7 +113,7 @@
           <div><dt>Minimum OS</dt><dd>Android 9 · API 28</dd></div>
           <div><dt>Verified app base</dt><dd>YouTube 20.40.45</dd></div>
           <div><dt>Included ABIs</dt><dd>ARM64, ARMv7, x86, x86-64</dd></div>
-          <div><dt>Account support</dt><dd>Official GmsCore patch included; login untested</dd></div>
+          <div><dt>Account compatibility</dt><dd>Official GmsCore patch included; install official GmsCore if required; login untested</dd></div>
           <div><dt>Device coverage</dt><dd>Not yet verified on real devices</dd></div>
         </dl>
       </div>
@@ -121,7 +123,7 @@
       <div class="section-heading release-heading">
         <p class="eyebrow">Release notes · 12 December 2026</p>
         <h2 id="release-title">Built carefully.<br><span>Still in candidate testing.</span></h2>
-        <p>The signed APK has passed automated integrity and identity checks. It is not publicly hosted, and its device runtime has not yet been tested.</p>
+        <p>The signed APK has passed automated integrity and identity checks. It has not passed real-device testing, and no APK release is currently available.</p>
       </div>
       <div class="release-card">
         <div class="release-meta">
@@ -139,9 +141,59 @@
         </div>
         <div class="download-state" role="status">
           <span class="lock-glyph" aria-hidden="true">⌑</span>
-          <div><strong>No download is published here</strong><span>The verified APK is currently kept locally. Public redistribution rights and real-device testing have not been established.</span></div>
-          <span class="state-pill">PRIVATE</span>
+          <div><strong>No APK download is available</strong><span>RC 1 is a local release candidate. It is not approved for public distribution and has no private release asset yet.</span></div>
+          <span class="state-pill">CANDIDATE</span>
         </div>
+        <p class="owner-access-note">After phone testing and owner approval, the APK will be offered only through the private GitHub Releases page. GitHub sign-in and access to the private project are required.</p>
+        <a class="button button-outline private-release-link" href="https://github.com/SkyBotsDeveloper/YouTube-ReForge/releases" target="_blank" rel="noopener noreferrer">Owner / collaborator: open private Releases <span aria-hidden="true">↗</span></a>
+      </div>
+    </section>
+
+    <section class="section shell" id="install" aria-labelledby="install-title">
+      <div class="section-heading">
+        <p class="eyebrow">Install only an approved build</p>
+        <h2 id="install-title">A careful path<br><span>from download to first launch.</span></h2>
+        <p>RC 1 is not ready for installation. These steps describe the owner-authenticated process for a later approved private release.</p>
+      </div>
+      <div class="install-grid">
+        <article class="install-card">
+          <span class="feature-index">01 / PRIVATE ACCESS</span>
+          <h3>Sign in to GitHub</h3>
+          <p>Open the private Releases page above and sign in with an account that has access to the private ReForge repository. GitHub handles authentication; this website and app receive no GitHub token.</p>
+        </article>
+        <article class="install-card">
+          <span class="feature-index">02 / VERIFY</span>
+          <h3>Check the release identity</h3>
+          <p>Compare the downloaded file's SHA-256 and signing certificate with the approved release notes. Stop if either differs. RC 1's values are reference data, not release authorization.</p>
+        </article>
+        <article class="install-card">
+          <span class="feature-index">03 / ANDROID INSTALLER</span>
+          <h3>Keep Android in control</h3>
+          <p>Install through Android's package installer and review its confirmation. The package name is separate from stock YouTube, which can remain installed. Android may ask permission for the chosen file source.</p>
+        </article>
+        <article class="install-card">
+          <span class="feature-index">04 / ACCOUNT COMPATIBILITY</span>
+          <h3>Use official GmsCore when needed</h3>
+          <p>The GmsCore support patch is included. Install official <a href="https://github.com/ReVanced/GmsCore" target="_blank" rel="noopener noreferrer">ReVanced GmsCore</a> separately if your device needs it for account compatibility. Login has not been tested on a real device.</p>
+        </article>
+      </div>
+      <p class="install-note">Do not send account credentials, tokens, Android IDs, or raw sign-in logs to the project. Use the short <a href="https://github.com/SkyBotsDeveloper/YouTube-ReForge/blob/main/DEVICE_TEST_PLAN.md" target="_blank" rel="noopener noreferrer">device smoke checklist</a> after an approved build becomes available.</p>
+    </section>
+
+    <section class="history-section" id="history" aria-labelledby="history-title">
+      <div class="section shell">
+        <div class="section-heading">
+          <p class="eyebrow">Release history</p>
+          <h2 id="history-title">One candidate.<br><span>No public release.</span></h2>
+          <p>Only verified project milestones appear here. A local candidate is not a downloadable release.</p>
+        </div>
+        <ol class="history-list">
+          <li class="history-item">
+            <span class="history-tag">RC 1</span>
+            <div><strong>Signed release candidate · 12 December 2026</strong><p>YouTube 20.40.45 · ReVanced Patches 6.1.0 · 64 applied patches · Android API 28 minimum · four packaged ABIs.</p><p class="history-status">Private local candidate; automated checks passed; physical-device testing and owner release approval pending.</p></div>
+            <span class="state-pill">NOT RELEASED</span>
+          </li>
+        </ol>
       </div>
     </section>
 

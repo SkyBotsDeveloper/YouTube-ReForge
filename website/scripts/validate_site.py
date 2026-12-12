@@ -27,6 +27,7 @@ class SiteParser(HTMLParser):
         self.nav_labels: list[str] = []
         self.links: list[str] = []
         self.images: list[tuple[str, str]] = []
+        self.ids: set[str] = set()
         self.inline_scripts = 0
         self.remote_resources: list[str] = []
         self._in_title = False
@@ -35,6 +36,8 @@ class SiteParser(HTMLParser):
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         attrs_map = dict(attrs)
+        if attrs_map.get("id"):
+            self.ids.add(attrs_map["id"] or "")
         if tag == "title":
             self._in_title = True
             self.title += 1
@@ -102,6 +105,16 @@ def validate(root: Path = ROOT) -> list[str]:
         errors.append("Styles must respect reduced-motion preferences.")
     if not re.search(r":focus-visible", css):
         errors.append("Styles must provide visible keyboard focus.")
+    for breakpoint in (920, 700, 420):
+        if not re.search(rf"@media\s*\(max-width:\s*{breakpoint}px\)", css):
+            errors.append(f"Responsive layout breakpoint {breakpoint}px is missing.")
+    mobile = re.search(r"@media\s*\(max-width:\s*700px\)\s*\{(.*?)(?=@media|\Z)", css, re.DOTALL)
+    if not mobile or any(rule not in mobile.group(1) for rule in (
+            ".hero { grid-template-columns: 1fr;",
+            ".feature-grid { grid-template-columns: 1fr;",
+            ".install-grid { grid-template-columns: 1fr;",
+            ".history-item { grid-template-columns: 1fr;")):
+        errors.append("Mobile CSS must collapse the hero, feature, install, and history grids.")
 
     for src, alt in parser.images:
         if not src or (not alt and "reforge-icon.png" not in src):
@@ -110,8 +123,12 @@ def validate(root: Path = ROOT) -> list[str]:
             errors.append(f"Image asset does not exist: {src}")
     for href in parser.links:
         parsed = urlsplit(href)
+        if parsed.scheme == "" and href.startswith("#") and href[1:] not in parser.ids:
+            errors.append(f"In-page link points to a missing section: {href}")
         if parsed.scheme and parsed.scheme != "https":
             errors.append(f"External link must use HTTPS: {href}")
+        if parsed.path.lower().endswith((".apk", ".apks", ".aab")):
+            errors.append(f"Public website must not link directly to an APK artifact: {href}")
         if not parsed.scheme and not href.startswith(("#", "mailto:")):
             local_target = (root / href.split("#", 1)[0]).resolve()
             if not local_target.is_relative_to(root.resolve()) or not local_target.exists():
@@ -134,8 +151,28 @@ def validate(root: Path = ROOT) -> list[str]:
         errors.append("Release metadata ABI list does not match the verified candidate.")
     if item.get("downloadUrl") is not None or item.get("publicDistributionAuthorized") is not False:
         errors.append("Website must not expose a download without explicit public authorization.")
+    private_url = urlsplit(item.get("privateReleaseUrl", ""))
+    if (private_url.scheme != "https" or private_url.netloc != "github.com"
+            or private_url.path != "/SkyBotsDeveloper/YouTube-ReForge/releases"
+            or item.get("privateReleaseUrl") not in parser.links):
+        errors.append("Owner-only download link must lead to the exact private GitHub Releases page.")
+    if item.get("downloadAvailable") is not False:
+        errors.append("Candidate website must not claim a private download is available before release approval.")
+    if item.get("status") != "private-local-candidate":
+        errors.append("The current release must remain marked as a private local candidate.")
     if item.get("realDeviceTested") is not False or item.get("updaterIntegrated") is not False:
         errors.append("Website must accurately report unverified runtime and updater status.")
+    history = item.get("releaseHistory")
+    if (not isinstance(history, list) or len(history) != 1
+            or not isinstance(history[0], dict)
+            or history[0].get("tag") != "RC 1"
+            or history[0].get("status") != "private-local-candidate"
+            or history[0].get("appliedPatchCount") != 64
+            or history[0].get("downloadAvailable") is not False
+            or history[0].get("realDeviceTested") is not False):
+        errors.append("Release history must accurately list RC 1 as an unreleased, untested candidate.")
+    if "https://github.com/ReVanced/GmsCore" not in parser.links:
+        errors.append("Website must link to official ReVanced GmsCore information.")
 
     forbidden = {".apk", ".apks", ".aab", ".jks", ".keystore", ".p12", ".pfx", ".pem", ".key"}
     for path in root.rglob("*"):

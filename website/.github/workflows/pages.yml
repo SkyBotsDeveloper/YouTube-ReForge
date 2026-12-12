@@ -24,6 +24,8 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Configure GitHub Pages
         uses: actions/configure-pages@983d7736d9b0ae728b81ab479565c72886d7745b # v5
+        with:
+          enablement: true
       - name: Validate and stage only public site files
         run: python3 scripts/validate_site.py --stage "$RUNNER_TEMP/pages-site"
       - name: Upload static site artifact

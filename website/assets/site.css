@@ -124,6 +124,23 @@ h1 span, h2 span { color: var(--red-soft); }
 .download-state strong { margin-bottom: 3px; font-size: 13px; }
 .download-state div span { color: #aaa8a4; font-size: 11px; }
 .state-pill { border-color: rgba(255,124,112,.32); white-space: nowrap; }
+.owner-access-note { margin: 14px 0 0; color: #aaa8a4; font-size: 11px; }
+.private-release-link { margin-top: 16px; }
+
+.install-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 14px; }
+.install-card { min-height: 190px; padding: 25px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
+.install-card h3 { margin: 20px 0 9px; font-size: 19px; letter-spacing: -.03em; }
+.install-card p { margin: 0; color: var(--muted); font-size: 12px; }
+.install-card a, .install-note a { color: #e7e4df; text-underline-offset: 4px; }
+.install-note { margin: 21px 0 0; color: var(--muted); font-size: 12px; }
+
+.history-section { border-block: 1px solid var(--line); background: #191b1e; }
+.history-list { display: grid; gap: 14px; margin: 0; padding: 0; list-style: none; }
+.history-item { display: grid; grid-template-columns: 84px 1fr auto; align-items: start; gap: 20px; padding: 24px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
+.history-tag { color: var(--mint); font-size: 12px; font-weight: 800; letter-spacing: .08em; }
+.history-item strong { font-size: 14px; }
+.history-item p { margin: 8px 0 0; color: var(--muted); font-size: 12px; }
+.history-item .history-status { color: var(--red-soft); }
 
 .security-section { padding-block: 96px; border-top: 1px solid var(--line); background: #141619; }
 .security-layout { display: grid; grid-template-columns: 1fr 1fr; gap: 10%; }
@@ -177,6 +194,10 @@ h1 span, h2 span { color: var(--red-soft); }
   .release-meta { grid-template-columns: 1fr 1fr; }
   .download-state { align-items: flex-start; flex-wrap: wrap; }
   .state-pill { margin-left: 47px; }
+  .install-grid { grid-template-columns: 1fr; }
+  .install-card { min-height: 0; }
+  .history-item { grid-template-columns: 1fr; gap: 10px; }
+  .history-item .state-pill { margin-left: 0; justify-self: start; }
   .support-band { grid-template-columns: 1fr; gap: 18px; margin-block: 52px; padding: 22px; }
   .support-band > p { grid-column: auto; grid-row: auto; }
   .button-outline { justify-self: start; }

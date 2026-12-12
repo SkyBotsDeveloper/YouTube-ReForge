@@ -15,9 +15,24 @@
     "apkSha256": "c960a84428392e2e0c4935f1fd9b3f3b0cb5b6c5efde6a11630f5290a20d4cd6",
     "certificateSha256": "812667ABD96451D0D4C635706F290F08163242E298C34AF8BD30F1E7B0152780",
     "downloadUrl": null,
+    "privateReleaseUrl": "https://github.com/SkyBotsDeveloper/YouTube-ReForge/releases",
+    "downloadAvailable": false,
     "publicDistributionAuthorized": false,
     "realDeviceTested": false,
-    "updaterIntegrated": false
+    "updaterIntegrated": false,
+    "releaseHistory": [
+      {
+        "tag": "RC 1",
+        "date": "2026-12-12",
+        "status": "private-local-candidate",
+        "youtubeVersion": "20.40.45",
+        "patchVersion": "6.1.0",
+        "appliedPatchCount": 64,
+        "minimumAndroidApi": 28,
+        "downloadAvailable": false,
+        "realDeviceTested": false
+      }
+    ]
   },
   "source": {
     "repository": "https://gitlab.com/revanced/revanced-patches",

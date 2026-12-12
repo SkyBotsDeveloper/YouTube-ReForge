@@ -5,6 +5,7 @@ import java.io.BufferedInputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.net.URI;
 import java.net.URL;
 import java.nio.file.AtomicMoveNotSupportedException;
 import java.nio.file.Files;
@@ -33,15 +34,17 @@ public final class VerifiedReleaseDownloader {
         HttpsURLConnection connection = null;
         boolean committed = false;
         try {
-            connection = (HttpsURLConnection) new URL(metadata.getApkUri().toASCIIString()).openConnection();
-            connection.setInstanceFollowRedirects(false);
-            connection.setConnectTimeout(15000);
-            connection.setReadTimeout(30000);
-            connection.setRequestMethod("GET");
-            connection.setRequestProperty("Accept", "application/vnd.android.package-archive");
-            connection.setRequestProperty("User-Agent", "YouTube-ReForge-Updater/1");
-            SignedMetadataClient.applyAuthorization(connection, metadata.getApkUri(), authorizationProvider);
+            URI requestUri = metadata.getApkUri();
+            connection = openConnection(requestUri, authorizationProvider);
             int status = connection.getResponseCode();
+            if (status == HttpsURLConnection.HTTP_MOVED_TEMP
+                    && GitHubPrivateReleasePolicy.isPrivateReleaseAssetEndpoint(requestUri)) {
+                URI redirect = GitHubPrivateReleasePolicy.validateAssetRedirect(
+                        requestUri, connection.getHeaderField("Location"));
+                connection.disconnect();
+                connection = openConnection(redirect, HttpsAuthorizationProvider.NONE);
+                status = connection.getResponseCode();
+            }
             if (status != HttpsURLConnection.HTTP_OK) throw new IOException("Update server returned HTTP " + status + "; redirects are not followed.");
             long declaredLength = connection.getContentLengthLong();
             if (declaredLength >= 0 && declaredLength != metadata.getApkSize()) throw new IOException("Update content length does not match signed metadata.");
@@ -74,6 +77,21 @@ public final class VerifiedReleaseDownloader {
             if (connection != null) connection.disconnect();
             if (!committed) Files.deleteIfExists(part);
         }
+    }
+
+    private static HttpsURLConnection openConnection(URI uri, HttpsAuthorizationProvider authorizationProvider)
+            throws IOException {
+        HttpsURLConnection connection = (HttpsURLConnection) new URL(uri.toASCIIString()).openConnection();
+        connection.setInstanceFollowRedirects(false);
+        connection.setConnectTimeout(15000);
+        connection.setReadTimeout(30000);
+        connection.setRequestMethod("GET");
+        connection.setRequestProperty("Accept",
+                GitHubPrivateReleasePolicy.isPrivateReleaseAssetEndpoint(uri)
+                        ? "application/octet-stream" : "application/vnd.android.package-archive");
+        connection.setRequestProperty("User-Agent", "YouTube-ReForge-Updater/1");
+        SignedMetadataClient.applyAuthorization(connection, uri, authorizationProvider);
+        return connection;
     }
 
     private static String toHex(byte[] bytes) {

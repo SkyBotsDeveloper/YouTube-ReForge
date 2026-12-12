@@ -46,17 +46,17 @@ public final class SignedMetadataClient {
     private static byte[] get(URI uri, int limit, String accept, HttpsAuthorizationProvider authorizationProvider) throws IOException {
         HttpsURLConnection connection = null;
         try {
-            connection = (HttpsURLConnection) new URL(uri.toASCIIString()).openConnection();
-            connection.setInstanceFollowRedirects(false);
-            connection.setConnectTimeout(15000);
-            connection.setReadTimeout(20000);
-            connection.setRequestMethod("GET");
-            connection.setRequestProperty("Accept", accept);
-            connection.setRequestProperty("Cache-Control", "no-cache, no-store");
-            connection.setRequestProperty("Pragma", "no-cache");
-            connection.setRequestProperty("User-Agent", "YouTube-ReForge-Updater/1");
-            applyAuthorization(connection, uri, authorizationProvider);
+            boolean privateGitHubAsset = GitHubPrivateReleasePolicy.isPrivateReleaseAssetEndpoint(uri);
+            connection = openConnection(uri, privateGitHubAsset ? "application/octet-stream" : accept,
+                    authorizationProvider);
             int status = connection.getResponseCode();
+            if (status == HttpsURLConnection.HTTP_MOVED_TEMP && privateGitHubAsset) {
+                URI redirect = GitHubPrivateReleasePolicy.validateAssetRedirect(
+                        uri, connection.getHeaderField("Location"));
+                connection.disconnect();
+                connection = openConnection(redirect, "application/octet-stream", HttpsAuthorizationProvider.NONE);
+                status = connection.getResponseCode();
+            }
             if (status != HttpsURLConnection.HTTP_OK) throw new IOException("Update metadata server returned HTTP " + status + "; redirects are not followed.");
             long declared = connection.getContentLengthLong();
             if (declared > limit) throw new IOException("Update metadata response exceeds its size limit.");
@@ -72,6 +72,22 @@ public final class SignedMetadataClient {
         } finally {
             if (connection != null) connection.disconnect();
         }
+    }
+
+    private static HttpsURLConnection openConnection(URI uri, String accept,
+                                                       HttpsAuthorizationProvider authorizationProvider)
+            throws IOException {
+        HttpsURLConnection connection = (HttpsURLConnection) new URL(uri.toASCIIString()).openConnection();
+        connection.setInstanceFollowRedirects(false);
+        connection.setConnectTimeout(15000);
+        connection.setReadTimeout(20000);
+        connection.setRequestMethod("GET");
+        connection.setRequestProperty("Accept", accept);
+        connection.setRequestProperty("Cache-Control", "no-cache, no-store");
+        connection.setRequestProperty("Pragma", "no-cache");
+        connection.setRequestProperty("User-Agent", "YouTube-ReForge-Updater/1");
+        applyAuthorization(connection, uri, authorizationProvider);
+        return connection;
     }
 
     static void applyAuthorization(HttpsURLConnection connection, URI uri,
