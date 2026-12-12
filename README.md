@@ -2,6 +2,8 @@
 
 YouTube ReForge is a personal, unofficial Android build project that keeps the original YouTube application and adds compatible official ReVanced patches. It is not affiliated with Google, YouTube, or ReVanced. Do not publicly redistribute the modified proprietary YouTube APK.
 
+Project site: [YouTube ReForge](https://skybotsdeveloper.github.io/YouTube-ReForge-Website/) (release candidate details; no public APK download).
+
 ## Current release
 
 The first signed APK is available locally at `output/youtube-reforge.apk` (181,378,864 bytes, SHA-256 `c960a84428392e2e0c4935f1fd9b3f3b0cb5b6c5efde6a11630f5290a20d4cd6`). It identifies as `app.youtube.reforge`, version `20.40.45`, versionCode `2000000001`, and declares Android API 28 minimum. It contains 112 native libraries for ARM64, ARM32, x86, and x86_64. The existing persistent v2 Android certificate verified; APK Signature Scheme v3 passed.
