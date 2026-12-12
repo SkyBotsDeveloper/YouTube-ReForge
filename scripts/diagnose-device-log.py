@@ -24,8 +24,12 @@ REDACTIONS = (
     (re.compile(r"(?i)\bBearer\s+[A-Za-z0-9._~+/-]{8,}={0,}"), "Bearer <redacted>"),
     (re.compile(r"\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b"), "<redacted-jwt>"),
     (re.compile(r"\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b", re.I), "<redacted-email>"),
-    (re.compile(r"(?i)(-----BEGIN [A-Z ]*PRIVATE KEY-----).*(-----END [A-Z ]*PRIVATE KEY-----)"), "<redacted-private-key>"),
 )
+PRIVATE_KEY_BLOCK = re.compile(
+    r"-----BEGIN [A-Z0-9 ]*PRIVATE KEY(?: BLOCK)?-----.*?-----END [A-Z0-9 ]*PRIVATE KEY(?: BLOCK)?-----",
+    re.IGNORECASE | re.DOTALL,
+)
+REDACTED_EVIDENCE = re.compile(r"<redacted(?:-[a-z-]+)?>", re.IGNORECASE)
 
 FATAL = re.compile(r"(?i)\bFATAL EXCEPTION\b")
 ANR = re.compile(r"(?i)\bANR in\s+([\w.]+)")
@@ -39,7 +43,8 @@ def redact(line: str) -> str:
 
 
 def diagnose(text: str, package: str, max_lines: int = 60) -> dict[str, object]:
-    lines = text.splitlines()
+    input_line_count = len(text.splitlines())
+    lines = PRIVATE_KEY_BLOCK.sub("<redacted-private-key>", text).splitlines()
     package_match = re.compile(re.escape(package))
     stack_frame = re.compile(r"\bat\s+" + re.escape(package) + r"(?:\.|\$)")
     selected: dict[int, str] = {}
@@ -60,17 +65,20 @@ def diagnose(text: str, package: str, max_lines: int = 60) -> dict[str, object]:
                 native_count += int(native)
                 selected[index] = redact(line)
                 for offset, candidate in enumerate(lookahead[1:], start=1):
-                    if (package_match.search(candidate) or EXCEPTION.search(candidate)
+                    sanitized = redact(candidate)
+                    if (sanitized != candidate or REDACTED_EVIDENCE.search(candidate)
+                            or package_match.search(candidate) or EXCEPTION.search(candidate)
                             or CAUSE.search(candidate) or stack_frame.search(candidate)
                             or NATIVE_FATAL.search(candidate)):
-                        selected[index + offset] = redact(candidate)
+                        selected[index + offset] = sanitized
 
     if not selected:
         for index, line in enumerate(lines):
+            sanitized = redact(line)
             if package_match.search(line) and (
                     FATAL.search(line) or ANR.search(line) or NATIVE_FATAL.search(line)
                     or EXCEPTION.search(line) or CAUSE.search(line) or stack_frame.search(line)):
-                selected[index] = redact(line)
+                selected[index] = sanitized
 
     ordered = [selected[index] for index in sorted(selected)]
     if len(ordered) > max_lines:
@@ -78,7 +86,7 @@ def diagnose(text: str, package: str, max_lines: int = 60) -> dict[str, object]:
 
     return {
         "package": package,
-        "inputLineCount": len(lines),
+        "inputLineCount": input_line_count,
         "fatalExceptionCount": fatal_count,
         "anrCount": anr_count,
         "nativeCrashMarkerCount": native_count,
@@ -91,7 +99,10 @@ def self_test() -> None:
     fixture = """12-12 12:00:00.000 10 10 E AndroidRuntime: FATAL EXCEPTION: main
 12-12 12:00:00.001 10 10 E AndroidRuntime: Process: app.youtube.reforge, PID: 10
 12-12 12:00:00.002 10 10 E AndroidRuntime: java.lang.IllegalStateException: account user@example.com token=abc123 Authorization: Bearer abcdefghijklmnop
-12-12 12:00:00.003 10 10 E AndroidRuntime:     at app.youtube.reforge.MainActivity.onCreate(MainActivity.java:42)
+12-12 12:00:00.003 10 10 E AndroidRuntime: -----BEGIN PRIVATE KEY-----
+12-12 12:00:00.003 10 10 E AndroidRuntime: SECRET_PRIVATE_KEY_BODY
+12-12 12:00:00.003 10 10 E AndroidRuntime: -----END PRIVATE KEY-----
+12-12 12:00:00.004 10 10 E AndroidRuntime:     at app.youtube.reforge.MainActivity.onCreate(MainActivity.java:42)
 """
     report = diagnose(fixture, DEFAULT_PACKAGE)
     rendered = json.dumps(report)
@@ -100,7 +111,9 @@ def self_test() -> None:
     assert "<redacted-email>" in rendered
     assert "token=<redacted>" in rendered
     assert "Bearer <redacted>" in rendered
+    assert "<redacted-private-key>" in rendered
     assert "user@example.com" not in rendered and "abcdefghijklmnop" not in rendered
+    assert "SECRET_PRIVATE_KEY_BODY" not in rendered
     print("Device-log diagnostic self-check passed: crash extraction and sensitive-value redaction.")
 
 
