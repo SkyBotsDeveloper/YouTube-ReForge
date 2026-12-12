@@ -5,6 +5,7 @@ on:
   push:
     branches: [main]
     paths:
+      - '.github/workflows/build-patches.yml'
       - 'UPSTREAM_PINS.json'
       - 'patches/**'
       - 'updater/core/**'
