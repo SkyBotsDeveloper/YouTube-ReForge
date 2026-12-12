@@ -9,6 +9,10 @@ on:
       - 'updater/android/**'
       - 'scripts/patch-youtube.sh'
       - 'scripts/sign-youtube-apk.sh'
+      - 'scripts/build-revanced-patches.sh'
+      - 'scripts/audit-patches.py'
+      - 'scripts/compare-feature-matrix.py'
+      - 'FEATURE_MATRIX.md'
       - 'scripts/inspect-source-apk.py'
       - 'scripts/create-release-metadata.py'
       - 'scripts/sign-update-metadata.ps1'
@@ -46,7 +50,9 @@ jobs:
           set -Eeuo pipefail
           bash -n scripts/patch-youtube.sh
           bash -n scripts/sign-youtube-apk.sh
-          python3 -m py_compile branding/generate_icon.py scripts/create-release-metadata.py scripts/inspect-source-apk.py
+          bash -n scripts/build-revanced-patches.sh
+          python3 -m py_compile branding/generate_icon.py scripts/create-release-metadata.py scripts/inspect-source-apk.py scripts/audit-patches.py scripts/compare-feature-matrix.py
+          python3 scripts/compare-feature-matrix.py --self-test
           python3 branding/generate_icon.py --output "$RUNNER_TEMP/youtube-reforge.png"
           python3 - "$RUNNER_TEMP/youtube-reforge.png" <<'PY'
           import pathlib, struct, sys
