@@ -42,7 +42,9 @@ def main() -> int:
     errors: list[str] = []
     seen: dict[str, dict[str, set[str]]] = {}
 
-    for path in sorted((ROOT / ".github/workflows").glob("*.yml")):
+    workflow_directory = ROOT / ".github/workflows"
+    workflow_paths = sorted({*workflow_directory.glob("*.yml"), *workflow_directory.glob("*.yaml")})
+    for path in workflow_paths:
         references = set(SECRET_REF.findall(path.read_text(encoding="utf-8"))) & SIGNING_SECRETS
         if references and path.relative_to(ROOT).as_posix() not in EXPECTED:
             errors.append(
