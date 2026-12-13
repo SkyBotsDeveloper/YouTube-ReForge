@@ -86,9 +86,11 @@ jobs:
           workflow = Path('.github/workflows/build-patches.yml').read_text(encoding='utf-8')
           assert 'from updater_build_config import render_updater_config' in build
           assert 'render_updater_config(config, client_id=client_id, repository_id=repository_id)' in build
+          expression_open = '$' + '{{'
+          expression_close = '}}'
           expected_updater_variables = (
-              'REFORGE_GITHUB_APP_CLIENT_ID: ${{ vars.REFORGE_GITHUB_APP_CLIENT_ID }}',
-              'REFORGE_PRIVATE_RELEASE_REPOSITORY_ID: ${{ vars.REFORGE_PRIVATE_RELEASE_REPOSITORY_ID }}',
+              'REFORGE_GITHUB_APP_CLIENT_ID: ' + expression_open + ' vars.REFORGE_GITHUB_APP_CLIENT_ID ' + expression_close,
+              'REFORGE_PRIVATE_RELEASE_REPOSITORY_ID: ' + expression_open + ' vars.REFORGE_PRIVATE_RELEASE_REPOSITORY_ID ' + expression_close,
           )
           assert all(value in workflow for value in expected_updater_variables), (
               'Patch workflow must consume the validated App client ID and private repository ID variables.'
