@@ -149,6 +149,22 @@ copy_file(root / "updater/revanced-extension/build.gradle.kts",
 copy_file(root / "updater/revanced-extension/src/main/AndroidManifest.xml",
           upstream / "extensions/reforge-updater/src/main/AndroidManifest.xml",
           "updater/revanced-extension/src/main/AndroidManifest.xml")
+keep_rules_source = root / "patches/reforge-updater/proguard-rules.pro"
+keep_rules_path = upstream / "extensions/proguard-rules.pro"
+if not keep_rules_source.is_file() or not keep_rules_path.is_file():
+    raise SystemExit("The updater's R8 keep rules or upstream ProGuard configuration is missing.")
+keep_rules = keep_rules_source.read_text(encoding="utf-8").strip()
+keep_marker = "# YouTube ReForge updater reflection keep rules"
+if keep_marker in keep_rules_path.read_text(encoding="utf-8"):
+    raise SystemExit("The derived extension ProGuard file already contains the updater keep rules.")
+keep_rules_path.write_text(
+    keep_rules_path.read_text(encoding="utf-8").rstrip() + "\n\n" + keep_marker + "\n" + keep_rules + "\n",
+    encoding="utf-8",
+)
+files.append({"path": "patches/reforge-updater/proguard-rules.pro",
+              "sha256": hashlib.sha256(keep_rules_source.read_bytes()).hexdigest()})
+files.append({"path": "derived extensions/proguard-rules.pro with updater keep rules",
+              "sha256": hashlib.sha256(keep_rules_path.read_bytes()).hexdigest()})
 for base in (root / "updater/core/src/main/java/app/youtube/reforge/updater",
              root / "updater/android/src/main/java/app/youtube/reforge/updater"):
     for source in sorted(base.glob("*.java")):
@@ -275,3 +291,4 @@ RVP_SHA256="$(sha256sum "$OUT/$RVP_NAME" | awk '{print $1}')"
 echo "Built unsigned ReVanced Patches bundle: $OUT/$RVP_NAME"
 echo "SHA-256: $RVP_SHA256"
 echo "This RVP has no trusted signature or build attestation; the official CLI must reject it unless a separate approved trust signature/attestation is configured."
+
