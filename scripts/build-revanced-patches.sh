@@ -191,11 +191,15 @@ if config.count(placeholder) != 1:
     raise SystemExit("Updater client ID placeholder is missing or duplicated in the extension source.")
 config = config.replace(placeholder,
                         'public static final String GITHUB_APP_CLIENT_ID = "' + client_id + '";', 1)
-repository_placeholder = "public static final long PRIVATE_REPOSITORY_ID = 0L;"
-if config.count(repository_placeholder) != 1:
-    raise SystemExit("Updater private repository ID placeholder is missing or duplicated in the extension source.")
-config = config.replace(repository_placeholder,
-                        "public static final long PRIVATE_REPOSITORY_ID = " + (repository_id or "0") + "L;", 1)
+repository_pattern = re.compile(r"public static final long PRIVATE_REPOSITORY_ID = ([0-9]+)L;")
+repository_matches = list(repository_pattern.finditer(config))
+if len(repository_matches) != 1:
+    raise SystemExit("Updater private repository ID is missing or duplicated in the extension source.")
+configured_repository_id = repository_matches[0].group(1)
+if configured_repository_id not in ("0", repository_id):
+    raise SystemExit("Updater source is pinned to a different private delivery repository ID.")
+config = repository_pattern.sub(
+    "public static final long PRIVATE_REPOSITORY_ID = " + repository_id + "L;", config, count=1)
 config_path.write_text(config, encoding="utf-8")
 files.append({"path": "generated private-delivery updater configuration",
               "sha256": hashlib.sha256(config_path.read_bytes()).hexdigest()})
