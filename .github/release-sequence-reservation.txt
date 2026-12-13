@@ -1,0 +1,1 @@
+Local Windows RC2 consumes workflow run_number 2. This path triggers only a no-source reservation run; patch-and-sign jobs require workflow_dispatch and explicit APK-transfer authorization. The next manual release is run_number 3.
