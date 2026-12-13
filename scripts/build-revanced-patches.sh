@@ -178,6 +178,12 @@ for base in (root / "updater/core/src/main/java/app/youtube/reforge/updater",
 client_id = os.environ.get("REFORGE_GITHUB_APP_CLIENT_ID", "").strip()
 if client_id and not re.fullmatch(r"Iv1\.[A-Za-z0-9]{8,128}", client_id):
     raise SystemExit("REFORGE_GITHUB_APP_CLIENT_ID must be a public GitHub App OAuth client ID, not a token or secret.")
+repository_id = os.environ.get("REFORGE_PRIVATE_RELEASE_REPOSITORY_ID", "").strip() or "1494841928"
+if repository_id and (not re.fullmatch(r"[1-9][0-9]{0,18}", repository_id)
+                      or int(repository_id) > 9223372036854775807):
+    raise SystemExit("REFORGE_PRIVATE_RELEASE_REPOSITORY_ID must be the positive numeric ID of the dedicated private delivery repository.")
+if repository_id != "1494841928":
+    raise SystemExit("REFORGE_PRIVATE_RELEASE_REPOSITORY_ID does not match the API-verified private delivery repository.")
 config_path = upstream / "extensions/reforge-updater/src/main/java/app/youtube/reforge/updater/ReForgeUpdaterConfig.java"
 config = config_path.read_text(encoding="utf-8")
 placeholder = 'public static final String GITHUB_APP_CLIENT_ID = "";'
@@ -185,8 +191,13 @@ if config.count(placeholder) != 1:
     raise SystemExit("Updater client ID placeholder is missing or duplicated in the extension source.")
 config = config.replace(placeholder,
                         'public static final String GITHUB_APP_CLIENT_ID = "' + client_id + '";', 1)
+repository_placeholder = "public static final long PRIVATE_REPOSITORY_ID = 0L;"
+if config.count(repository_placeholder) != 1:
+    raise SystemExit("Updater private repository ID placeholder is missing or duplicated in the extension source.")
+config = config.replace(repository_placeholder,
+                        "public static final long PRIVATE_REPOSITORY_ID = " + (repository_id or "0") + "L;", 1)
 config_path.write_text(config, encoding="utf-8")
-files.append({"path": "generated updater client ID configuration",
+files.append({"path": "generated private-delivery updater configuration",
               "sha256": hashlib.sha256(config_path.read_bytes()).hexdigest()})
 
 snippet = root / "patches/reforge-updater/strings.xml"
@@ -225,6 +236,7 @@ files.sort(key=lambda item: item["path"])
 manifest = {"schema": "youtube-reforge-updater-overlay/v1", "sourceCommit": commit,
             "license": "GPL-3.0-only", "officialReVancedSourceCommit": "015fe10a23ea5b919a3fda6e7da2c176517ae75d",
             "githubAppClientIdConfigured": bool(client_id),
+            "privateReleaseRepositoryIdConfigured": bool(repository_id),
             "files": files}
 manifest_bytes = (json.dumps(manifest, indent=2, sort_keys=True) + "\n").encode()
 (upstream / "YOUTUBE_REFORGE_UPDATER_OVERLAY.json").write_bytes(manifest_bytes)
@@ -291,4 +303,3 @@ RVP_SHA256="$(sha256sum "$OUT/$RVP_NAME" | awk '{print $1}')"
 echo "Built unsigned ReVanced Patches bundle: $OUT/$RVP_NAME"
 echo "SHA-256: $RVP_SHA256"
 echo "This RVP has no trusted signature or build attestation; the official CLI must reject it unless a separate approved trust signature/attestation is configured."
-

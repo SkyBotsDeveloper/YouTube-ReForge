@@ -47,4 +47,3 @@ fi
   echo "- $MESSAGE"
   echo "- $VERSION_MESSAGE"
 } >> "${GITHUB_STEP_SUMMARY:-/dev/stdout}"
-

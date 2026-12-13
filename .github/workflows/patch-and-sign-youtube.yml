@@ -20,10 +20,6 @@ on:
         required: true
         default: false
         type: boolean
-  push:
-    branches: [main]
-    paths:
-      - '.github/release-sequence-reservation.txt'
 
 permissions:
   contents: read
@@ -35,7 +31,7 @@ concurrency:
 jobs:
   patch:
     name: Verify inputs and patch without release keys
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.source_apk_privately_uploaded_with_permission
+    if: github.ref == 'refs/heads/main' && inputs.source_apk_privately_uploaded_with_permission
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -127,6 +123,7 @@ jobs:
     needs: patch
     if: github.ref == 'refs/heads/main' && needs.patch.result == 'success'
     runs-on: ubuntu-24.04
+    environment: reforge-release-signing
     timeout-minutes: 10
     permissions:
       actions: read
@@ -191,4 +188,3 @@ jobs:
             output/youtube-reforge.apk.patch.log
           if-no-files-found: error
           retention-days: 30
-

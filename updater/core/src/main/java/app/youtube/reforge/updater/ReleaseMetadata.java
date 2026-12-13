@@ -129,4 +129,3 @@ public final class ReleaseMetadata {
     public Instant getPublishedAt() { return publishedAt; }
     public byte[] getSignedBytes() { return signedBytes.clone(); }
 }
-

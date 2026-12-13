@@ -1,5 +1,6 @@
 <!-- Merge this fragment into the eventual app manifest. Do not export this receiver. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <application>
         <receiver
@@ -7,4 +8,3 @@
             android:exported="false" />
     </application>
 </manifest>
-

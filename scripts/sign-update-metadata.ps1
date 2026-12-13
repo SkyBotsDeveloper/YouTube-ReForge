@@ -152,4 +152,3 @@ finally {
     if ($passphrase) { [Array]::Clear($passphrase, 0, $passphrase.Length) }
     if (Test-Path -LiteralPath $temporarySignature -PathType Leaf) { Remove-Item -LiteralPath $temporarySignature -Force }
 }
-

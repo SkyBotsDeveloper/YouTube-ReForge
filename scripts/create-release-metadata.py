@@ -65,6 +65,9 @@ def main():
     package_name, version_code, version_name = package.groups()
     if package_name != PACKAGE:
         raise SystemExit("APK package ID does not match the stable ReForge identity.")
+    minimum_sdk = int(sdk.group(1))
+    if minimum_sdk < 28:
+        raise SystemExit("APK manifest must genuinely require Android 9 / API 28 or newer.")
     if not version_code.isdecimal() or int(version_code) < 1:
         raise SystemExit("APK versionCode is invalid.")
     if not re.fullmatch(r"[A-Za-z0-9._+-]{1,96}", version_name):
@@ -93,7 +96,7 @@ def main():
         f"packageName={PACKAGE}\n"
         f"versionName={version_name}\n"
         f"versionCode={int(version_code)}\n"
-        f"minSdk={int(sdk.group(1))}\n"
+        f"minSdk={minimum_sdk}\n"
         f"abis={','.join(release_abis)}\n"
         f"signingCertificateSha256={CERT_SHA256.lower()}\n"
         f"apkUrl={args.url}\n"
@@ -106,7 +109,7 @@ def main():
     with output.open("x", encoding="ascii", newline="\n") as stream:
         stream.write(content)
     print(f"Created canonical metadata for {apk.name}: {output}")
-    print(f"package={package_name} version={version_name} versionCode={version_code} minSdk={sdk.group(1)} abis={','.join(release_abis)}")
+    print(f"package={package_name} version={version_name} versionCode={version_code} minSdk={minimum_sdk} abis={','.join(release_abis)}")
     print(f"apkSha256={digest.hexdigest()} signingCertificateSha256={signer}")
     print("Sign the metadata with scripts/sign-update-metadata.ps1; do not publish it without the matching detached signature.")
 

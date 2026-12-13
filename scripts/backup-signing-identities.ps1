@@ -354,4 +354,3 @@ finally {
         Remove-Item -LiteralPath $destinationPath -Force
     }
 }
-

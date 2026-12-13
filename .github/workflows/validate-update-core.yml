@@ -2,6 +2,20 @@ name: Validate ReForge release helpers
 
 on:
   workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'updater/**'
+      - 'scripts/**'
+      - '.github/workflows/validate-update-core.yml'
+      - 'website/**'
+      - 'config/release-profile.json'
+      - 'UPSTREAM_PINS.json'
+      - 'README.md'
+      - 'BUILD_REPORT.md'
+      - 'SECURITY.md'
+      - 'UPDATER.md'
+      - 'DEVICE_TEST_PLAN.md'
   push:
     branches: [main]
     paths:
@@ -18,6 +32,10 @@ on:
       - 'scripts/create-release-metadata.py'
       - 'scripts/sign-update-metadata.ps1'
       - 'scripts/configure-github-release-signing-secrets.ps1'
+      - 'scripts/configure-github-rvp-signing-secrets.ps1'
+      - 'scripts/configure-public-signing-environments.ps1'
+      - 'scripts/publish-private-release.ps1'
+      - 'DEVICE_TEST_PLAN.md'
       - 'branding/**'
       - 'config/release-profile.json'
       - 'DEVICE_TEST_PLAN.md'
@@ -95,9 +113,25 @@ jobs:
           permissions = {item.get(android + 'name') for item in root.findall('uses-permission')}
           receivers = root.find('application').findall('receiver')
           assert 'android.permission.REQUEST_INSTALL_PACKAGES' in permissions
+          assert 'android.permission.ACCESS_NETWORK_STATE' in permissions
           assert len(receivers) == 1 and receivers[0].get(android + 'name') == 'app.youtube.reforge.updater.UpdateInstallReceiver'
           assert receivers[0].get(android + 'exported') == 'false'
           print('Android installer manifest fragment parsed and is non-exported.')
+          PY
+          python3 - <<'PY'
+          from pathlib import Path
+          locator = Path('updater/android/src/main/java/app/youtube/reforge/updater/GitHubPrivateReleaseLocator.java').read_text()
+          policy = Path('updater/core/src/main/java/app/youtube/reforge/updater/GitHubPrivateReleasePolicy.java').read_text()
+          publisher = Path('scripts/publish-private-release.ps1').read_text()
+          assert 'REQUIRED_ASSETS = 3' in locator
+          for asset in ('youtube-reforge.apk', 'youtube-reforge-release.txt', 'youtube-reforge-release.txt.sig'):
+              assert asset in locator
+          assert '"uploaded".equals(asset.getString("state"))' in locator
+          assert 'ReForge-Private-Releases' in policy
+          assert 'YouTube-ReForge/releases/assets/' not in policy
+          assert '-AuthorizePrivateApkTransfer' in publisher
+          assert "--method PATCH" in publisher and "-F draft=false" in publisher
+          print('Private update source and explicit publisher gates are present.')
           PY
           ruby -e "require 'yaml'; YAML.load_file('.github/workflows/patch-and-sign-youtube.yml'); puts 'Patch/release workflow YAML parsed.'"
           ruby -e "require 'yaml'; YAML.load_file('.github/workflows/sign-existing-patches.yml'); puts 'Existing-bundle signing workflow YAML parsed.'"

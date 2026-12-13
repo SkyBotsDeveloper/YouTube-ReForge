@@ -151,32 +151,37 @@ def validate(root: Path = ROOT) -> list[str]:
         errors.append("Release metadata ABI list does not match the verified candidate.")
     if item.get("downloadUrl") is not None or item.get("publicDistributionAuthorized") is not False:
         errors.append("Website must not expose a download without explicit public authorization.")
-    private_url = urlsplit(item.get("privateReleaseUrl", ""))
-    if (private_url.scheme != "https" or private_url.netloc != "github.com"
-            or private_url.path != "/SkyBotsDeveloper/YouTube-ReForge/releases"
-            or item.get("privateReleaseUrl") not in parser.links):
-        errors.append("Owner-only download link must lead to the exact private GitHub Releases page.")
+    if (item.get("privateDeliveryRepository") != "SkyBotsDeveloper/YouTube-ReForge-Private-Releases"
+            or item.get("privateDeliveryRepositoryProvisioned") is not True
+            or "privateReleaseUrl" in item):
+        errors.append("Private delivery must be the verified private repository with no public or guessed release link.")
+    if any("YouTube-ReForge/releases" in link for link in parser.links):
+        errors.append("Public source Releases must not be presented as private APK delivery.")
     if item.get("downloadAvailable") is not False:
         errors.append("Candidate website must not claim a private download is available before release approval.")
-    if item.get("status") != "private-local-candidate":
-        errors.append("The current release must remain marked as a private local candidate.")
+    if item.get("status") != "local-untested-candidate":
+        errors.append("The current release must remain marked as a local untested candidate.")
     if (item.get("realDeviceTested") is not False or item.get("updaterIntegrated") is not True
+            or item.get("updaterOperational") is not False
+            or item.get("updaterEmbeddedEndpoint") != "public-source-repository"
+            or item.get("updaterPrivateDeliveryRetargetBuilt") is not False
             or item.get("updaterClientConfigured") is not False
             or item.get("updaterDeviceTested") is not False):
-        errors.append("Website must report the embedded updater and unconfigured, untested state accurately.")
+        errors.append("Website must report the embedded but non-operational updater and unbuilt private-delivery retarget accurately.")
     history = item.get("releaseHistory")
     if (not isinstance(history, list) or len(history) != 2
             or not isinstance(history[0], dict)
             or history[0].get("tag") != "RC 2"
-            or history[0].get("status") != "private-local-candidate"
+            or history[0].get("status") != "local-untested-candidate"
             or history[0].get("appliedPatchCount") != 65
             or history[0].get("downloadAvailable") is not False
             or history[0].get("realDeviceTested") is not False
             or history[0].get("updaterIntegrated") is not True
+            or history[0].get("updaterOperational") is not False
             or history[1].get("tag") != "RC 1"
             or history[1].get("appliedPatchCount") != 64
             or history[1].get("updaterIntegrated") is not False):
-        errors.append("Release history must list RC 2 as the latest untested candidate and preserve RC 1.")
+        errors.append("Release history must list RC 2 as the latest untested local candidate and preserve RC 1.")
     if "https://github.com/ReVanced/GmsCore" not in parser.links:
         errors.append("Website must link to official ReVanced GmsCore information.")
 

@@ -1,6 +1,7 @@
 package app.youtube.reforge.updater;
 
 import android.app.AlertDialog;
+import android.app.ProgressDialog;
 import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
@@ -9,11 +10,13 @@ import android.os.Looper;
 import android.preference.Preference;
 import android.provider.Settings;
 import android.util.AttributeSet;
+import android.widget.CheckBox;
 
 import java.time.Instant;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 
 /** Owner-authorized manual update flow exposed from ReVanced Settings. */
 @SuppressWarnings("deprecation")
@@ -34,10 +37,10 @@ public final class UpdaterPreference extends Preference {
             showMessage("YouTube ReForge updates", "An update check is already running.");
             return;
         }
-        if (ReForgeUpdaterConfig.GITHUB_APP_CLIENT_ID.isEmpty()) {
+        if (!ReForgeUpdaterConfig.isConfigured()) {
             busy.set(false);
             showMessage("Updater setup required",
-                    "The project owner must register a GitHub App with Device Flow enabled and add its public client ID to the updater build. No account token or client secret is embedded.");
+                    "The project owner must create the private release repository, register and install a read-only GitHub App with Device Flow, and configure its public ID and repository ID. No account token or client secret is embedded.");
             return;
         }
         Flow flow = new Flow();
@@ -133,7 +136,7 @@ public final class UpdaterPreference extends Preference {
                 GitHubPrivateUpdateChecker.Result result = GitHubPrivateUpdateChecker.check(getContext(), authorization);
                 main.post(() -> {
                     finish(flow);
-                    showUpdateResult(result);
+                    showUpdateResult(result, authorization);
                 });
             } catch (Exception ex) {
                 main.post(() -> finishWithMessage(flow,
@@ -142,19 +145,107 @@ public final class UpdaterPreference extends Preference {
         });
     }
 
-    private void showUpdateResult(GitHubPrivateUpdateChecker.Result result) {
+    private void showUpdateResult(GitHubPrivateUpdateChecker.Result result,
+                                  GitHubDeviceFlowClient.Authorization authorization) {
         ReleaseMetadata metadata = result.getMetadata();
         if (!result.hasUpdate()) {
             showMessage("YouTube ReForge is up to date", "Installed version " + metadata.getVersionName()
                     + " is current. No APK was downloaded or installed.");
             return;
         }
+        CheckBox wifiOnly = new CheckBox(getContext());
+        wifiOnly.setText("Only download over Wi-Fi");
+        wifiOnly.setChecked(true);
         AlertDialog dialog = new AlertDialog.Builder(getContext())
                 .setTitle("Verified update available")
                 .setMessage("Version " + metadata.getVersionName() + " (" + metadata.getVersionCode() + ")\n"
                         + "SHA-256: " + metadata.getApkSha256()
                         + "\nRelease certificate: " + metadata.getSigningCertificateSha256()
-                        + "\n\nAndroid will ask you to confirm installation.")
+                        + "\n\nThe APK is not downloaded until you choose Download. Android will ask you to confirm installation.")
+                .setView(wifiOnly)
+                .setPositiveButton("Download", null)
+                .setNegativeButton("Not now", null)
+                .create();
+        dialog.setOnShowListener(window -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(view -> {
+            dialog.dismiss();
+            downloadVerified(result, authorization, wifiOnly.isChecked());
+        }));
+        dialog.show();
+    }
+
+    private void downloadVerified(GitHubPrivateUpdateChecker.Result result,
+                                  GitHubDeviceFlowClient.Authorization authorization, boolean wifiOnly) {
+        if (!busy.compareAndSet(false, true)) {
+            showMessage("YouTube ReForge updates", "Another update operation is already running.");
+            return;
+        }
+        AtomicBoolean cancelled = new AtomicBoolean();
+        AtomicInteger lastProgress = new AtomicInteger(-1);
+        ProgressDialog progress = new ProgressDialog(getContext());
+        progress.setTitle("Downloading verified update");
+        progress.setMessage(wifiOnly ? "Waiting for a Wi-Fi connection…" : "Starting secure download…");
+        progress.setProgressStyle(ProgressDialog.STYLE_HORIZONTAL);
+        progress.setIndeterminate(false);
+        progress.setMax(1000);
+        progress.setCancelable(true);
+        progress.setButton(AlertDialog.BUTTON_NEGATIVE, "Cancel", (window, which) -> cancelled.set(true));
+        progress.setOnCancelListener(window -> cancelled.set(true));
+        progress.show();
+
+        ExecutorService worker = Executors.newSingleThreadExecutor(runnable -> new Thread(runnable, "reforge-update-download"));
+        worker.execute(() -> {
+            String failure = null;
+            try {
+                GitHubPrivateUpdateChecker.download(getContext(), result, authorization, wifiOnly, cancelled,
+                        new VerifiedReleaseDownloader.DownloadObserver() {
+                            @Override public boolean isCancelled() { return cancelled.get(); }
+
+                            @Override public void onProgress(long bytesDownloaded, long totalBytes) {
+                                int percent = (int) Math.min(100, bytesDownloaded * 100L / Math.max(1, totalBytes));
+                                if (percent != lastProgress.getAndSet(percent) || bytesDownloaded == totalBytes) {
+                                    main.post(() -> {
+                                        progress.setProgress((int) Math.min(1000, bytesDownloaded * 1000L / Math.max(1, totalBytes)));
+                                        progress.setMessage("Verified bytes: " + formatMiB(bytesDownloaded)
+                                                + " / " + formatMiB(totalBytes) + " MiB");
+                                    });
+                                }
+                            }
+                        });
+            } catch (Exception ex) {
+                failure = cancelled.get() ? "The update download was canceled. Incomplete temporary files were removed."
+                        : (wifiOnly && !GitHubPrivateUpdateChecker.isOnWifi(getContext())
+                        ? "Wi-Fi disconnected before the download finished. Start a new update check when Wi-Fi is available."
+                        : "The update could not be downloaded and verified. Start a new check to retry.");
+            } finally {
+                worker.shutdown();
+            }
+            String finalFailure = failure;
+            main.post(() -> {
+                progress.dismiss();
+                busy.set(false);
+                if (finalFailure != null) {
+                    result.discardDownloadedApk();
+                    showMessage("YouTube ReForge update", finalFailure);
+                } else {
+                    showInstallPrompt(result);
+                }
+            });
+        });
+    }
+
+    private static String formatMiB(long bytes) {
+        return String.format(java.util.Locale.ROOT, "%.1f", bytes / (1024.0 * 1024.0));
+    }
+
+    private void showInstallPrompt(GitHubPrivateUpdateChecker.Result result) {
+        if (!result.hasDownloadedApk()) {
+            showMessage("YouTube ReForge update", "The verified update file is no longer available. Check for updates again.");
+            return;
+        }
+        ReleaseMetadata metadata = result.getMetadata();
+        AlertDialog dialog = new AlertDialog.Builder(getContext())
+                .setTitle("Update verified")
+                .setMessage("Version " + metadata.getVersionName() + " passed its signed metadata, length, SHA-256, package, and certificate checks.\n\nAndroid will ask you to confirm installation.")
                 .setPositiveButton("Install", (window, which) -> installVerified(result))
                 .setNegativeButton("Not now", (window, which) -> result.discardDownloadedApk())
                 .create();
@@ -163,6 +254,11 @@ public final class UpdaterPreference extends Preference {
     }
 
     private void installVerified(GitHubPrivateUpdateChecker.Result result) {
+        if (!result.hasDownloadedApk()) {
+            result.discardDownloadedApk();
+            showMessage("YouTube ReForge update", "The verified update file is missing. Check for updates again.");
+            return;
+        }
         if (!getContext().getPackageManager().canRequestPackageInstalls()) {
             AlertDialog permission = new AlertDialog.Builder(getContext())
                     .setTitle("Allow YouTube ReForge updates")

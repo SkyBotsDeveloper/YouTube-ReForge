@@ -1,5 +1,8 @@
 [CmdletBinding()]
-param([string] $Repository = 'SkyBotsDeveloper/YouTube-ReForge')
+param(
+    [string] $Repository = 'SkyBotsDeveloper/YouTube-ReForge',
+    [switch] $PermitLegacyRepositorySecrets
+)
 
 $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Security
@@ -16,7 +19,7 @@ function Send-GhSecret {
     $start.RedirectStandardInput = $true
     $start.RedirectStandardOutput = $true
     $start.RedirectStandardError = $true
-    foreach ($arg in @('secret','set',$Name,'--repo',$Repository)) { $start.ArgumentList.Add($arg) }
+    foreach ($arg in @('secret','set',$Name,'--repo',$Repository,'--env','reforge-release-signing')) { $start.ArgumentList.Add($arg) }
     $process = [Diagnostics.Process]::new()
     $process.StartInfo = $start
     if (-not $process.Start()) { throw 'Could not start GitHub CLI.' }
@@ -69,17 +72,40 @@ $activeLogin = (& $gh.Source api user --jq .login 2>$null | Out-String).Trim()
 if ($LASTEXITCODE -ne 0 -or $activeLogin -ne 'SkyBotsDeveloper') {
     throw 'The active GitHub CLI identity is not SkyBotsDeveloper; no secrets were changed.'
 }
-$repositoryInfo = (& $gh.Source api repos/$Repository --jq '{full_name,private,permissions}' 2>$null | Out-String | ConvertFrom-Json)
+$repositoryInfo = (& $gh.Source api repos/$Repository --jq '{full_name,visibility,permissions}' 2>$null | Out-String | ConvertFrom-Json)
 if ($LASTEXITCODE -ne 0 -or $repositoryInfo.full_name -ne $Repository -or
-    -not $repositoryInfo.private -or -not $repositoryInfo.permissions.admin) {
-    throw 'The active account lacks verified admin access to the private target repository; no secrets were changed.'
+    $repositoryInfo.visibility -ne 'public' -or -not $repositoryInfo.permissions.admin) {
+    throw 'The active account lacks verified admin access to the public source repository; no secrets were changed.'
 }
-$existing = (& $gh.Source secret list --repo $Repository 2>$null | Out-String)
-if ($LASTEXITCODE -ne 0) { throw 'Could not inspect repository secret names; refusing to provision.' }
+
+$environmentName = 'reforge-release-signing'
+$userIdText = (& $gh.Source api user --jq .id 2>$null | Out-String).Trim()
+if ($LASTEXITCODE -ne 0 -or $userIdText -notmatch '^[1-9][0-9]{0,14}$') { throw 'Could not verify the GitHub environment reviewer identity.' }
+$environmentText = & $gh.Source api "repos/$Repository/environments/$environmentName" 2>$null
+if ($LASTEXITCODE -ne 0) { throw "The protected environment $environmentName is missing; configure it before sending signing material." }
+$environment = $environmentText | ConvertFrom-Json
+$reviewerIds = @($environment.protection_rules | Where-Object { $_.type -eq 'required_reviewers' } |
+    ForEach-Object { $_.reviewers } | ForEach-Object { $_.reviewer.id })
+$branchPoliciesText = & $gh.Source api "repos/$Repository/environments/$environmentName/deployment-branch-policies" 2>$null
+if ($LASTEXITCODE -ne 0) { throw "Could not verify the $environmentName branch restriction; no secrets were changed." }
+$branchPolicies = @(($branchPoliciesText | ConvertFrom-Json).branch_policies)
+if (($reviewerIds -notcontains [long]$userIdText) -or
+    $environment.deployment_branch_policy.custom_branch_policies -ne $true -or
+    -not ($branchPolicies | Where-Object { $_.name -ceq 'main' })) {
+    throw "The $environmentName environment must require the owner as reviewer and allow only main before signing material is sent."
+}
+
 $names = @('REFORGE_ANDROID_KEYSTORE_BASE64','REFORGE_ANDROID_KEYSTORE_PASSWORD')
+$existingRepoSecrets = (& $gh.Source secret list --repo $Repository 2>$null | Out-String)
+if ($LASTEXITCODE -ne 0) { throw 'Could not inspect repository-scoped secret names; refusing to provision.' }
+$existingEnvironmentSecrets = (& $gh.Source secret list --repo $Repository --env $environmentName 2>$null | Out-String)
+if ($LASTEXITCODE -ne 0) { throw 'Could not inspect environment-scoped secret names; refusing to provision.' }
 foreach ($name in $names) {
-    if ($existing -match "(?m)^\s*$([regex]::Escape($name))\s") {
-        throw "Repository secret $name already exists. Review it explicitly; this script never overwrites secrets."
+    if ($existingEnvironmentSecrets -match "(?m)^\s*$([regex]::Escape($name))\s") {
+        throw "Environment secret $name already exists. It was not overwritten."
+    }
+    if ($existingRepoSecrets -match "(?m)^\s*$([regex]::Escape($name))\s" -and -not $PermitLegacyRepositorySecrets) {
+        throw "Repository-scoped secret $name already exists. Confirm it is the same persistent v2 identity, then rerun with -PermitLegacyRepositorySecrets; no values were read or changed."
     }
 }
 
@@ -99,8 +125,15 @@ try {
     $keystoreBase64 = [Text.Encoding]::ASCII.GetBytes([Convert]::ToBase64String($keystoreBytes))
     Send-GhSecret -Name 'REFORGE_ANDROID_KEYSTORE_BASE64' -Value $keystoreBase64
     Send-GhSecret -Name 'REFORGE_ANDROID_KEYSTORE_PASSWORD' -Value $passphrase
-    'Configured the existing v2 Android keystore and passphrase as protected GitHub repository secrets.'
+    $verifiedEnvironmentSecrets = (& $gh.Source secret list --repo $Repository --env $environmentName 2>$null | Out-String)
+    if ($LASTEXITCODE -ne 0 -or @($names | Where-Object { $verifiedEnvironmentSecrets -notmatch "(?m)^\s*$([regex]::Escape($_))\s" }).Count -ne 0) {
+        throw 'Environment-scoped release secrets could not be read back by name; repository-scoped copies were left untouched.'
+    }
+    'Configured the existing v2 Android keystore and passphrase in the reviewer-gated release-signing environment.'
     'Secret contents were not printed. These CI secrets are not an offline backup.'
+    if ($PermitLegacyRepositorySecrets -and $existingRepoSecrets) {
+        'Prior repository-scoped secret copies were left unchanged. After verifying the environment-scoped signed-build workflow, remove only the named legacy repository-scoped copies.'
+    }
 }
 finally {
     foreach ($bytes in @($encryptedPassphrase,$passphrase,$keystoreBytes,$keystoreBase64)) {

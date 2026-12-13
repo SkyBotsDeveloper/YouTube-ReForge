@@ -26,7 +26,7 @@ For each item record pass, fail, or not applicable, plus a short symptom and tim
 
 This checklist does not replace the automated signature, manifest, ABI, provenance, or updater security checks. No runtime or manufacturer compatibility is claimed until a real result is recorded for that device.
 
-## Updater-enabled candidate (RC 2; after owner setup)
+## Updater flow (after owner setup and a rebuilt candidate)
 
 - [ ] Confirm the GitHub App authorization shows its one-time code and identifies the private ReForge repository; deny/cancel and confirm no asset is fetched.
 - [ ] Complete GitHub's device flow, check that the latest stable private release metadata displays its version, SHA-256, and certificate, and cancel to confirm the temporary APK is removed.
@@ -34,4 +34,39 @@ This checklist does not replace the automated signature, manifest, ABI, provenan
 - [ ] Confirm a valid update can be offered, while tampered metadata, mismatched package/certificate/ABI, invalid or tampered metadata, and downgrade releases are rejected by automated checks before device use.
 - [ ] Revoke GitHub App authorization after the check and confirm a new update check requires fresh user authorization.
 
-RC 2 contains the updater code, but the GitHub App public client ID has not been configured. Complete the owner setup and rebuild before testing the flow. No updater runtime has been verified on a device. Do not upload a proprietary YouTube APK to a public website or public release.
+RC 2 contains updater code, but its endpoint targets the public source repository and the GitHub App client ID is not configured. Complete the owner setup and rebuild before testing the flow. No updater runtime has been verified on a device. Do not upload a proprietary YouTube APK to a public website or public release.
+
+## Local release-test record
+
+After completing the smoke pass on a candidate, the private publisher requires a JSON record tied to the exact APK SHA-256. Save the filled record as `output/device-test-record.json`; `output/` is gitignored. Do not add a serial number, Android ID, Google email, tokens, screenshots, or raw sign-in logs. The nine base checks below must be `true`; updater checks may be added after the private client is configured and actually tested.
+
+```json
+{
+  "schema": "youtube-reforge-device-test/v1",
+  "packageName": "app.youtube.reforge",
+  "apkSha256": "<64 lowercase hex characters for the exact tested APK>",
+  "device": {
+    "manufacturer": "<manufacturer>",
+    "model": "<model>",
+    "androidApi": 28
+  },
+  "completedAt": "2026-12-13T00:00:00Z",
+  "tests": {
+    "installAndFirstLaunch": true,
+    "publicPlayback": true,
+    "seeking": true,
+    "shorts": true,
+    "backgroundPlayback": true,
+    "sponsorBlock": true,
+    "returnYouTubeDislike": true,
+    "revancedSettings": true,
+    "gmsCoreLogin": true,
+    "updaterDeviceFlow": false,
+    "privateReleaseCheck": false,
+    "downloadVerification": false,
+    "androidInstallConfirmation": false
+  }
+}
+```
+
+This is owner-entered test evidence, not an automated runtime result. RC 2 cannot exercise the private updater because its embedded endpoint still targets the public source repository. To validate the update path, first build and install a configured private candidate, then publish a strictly higher-version private candidate and use the app's user-approved Device Flow, signed metadata check, verified download, and Android installer confirmation. No private release can be tested until its repository and GitHub App exist.

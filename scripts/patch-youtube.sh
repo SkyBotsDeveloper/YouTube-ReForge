@@ -399,4 +399,3 @@ mv -n -- "$OUTPUT.provenance.json.tmp.$$" "$OUTPUT.provenance.json"
 install -m 0644 "$WORK/patch.log" "$OUTPUT.patch.log"
 echo "Created temporary-signed patch stage: $OUTPUT"
 echo "SHA-256: $OUTPUT_SHA256"
-
