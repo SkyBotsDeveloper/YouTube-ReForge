@@ -6,11 +6,11 @@ Project site: [YouTube ReForge](https://skybotsdeveloper.github.io/YouTube-ReFor
 
 ## Current release
 
-The first signed APK is available locally at `output/youtube-reforge.apk` (181,378,864 bytes, SHA-256 `c960a84428392e2e0c4935f1fd9b3f3b0cb5b6c5efde6a11630f5290a20d4cd6`). It identifies as `app.youtube.reforge`, version `20.40.45`, versionCode `2000000001`, and declares Android API 28 minimum. It contains 112 native libraries for ARM64, ARM32, x86, and x86_64. The existing persistent v2 Android certificate verified; APK Signature Scheme v3 passed.
+Release Candidate 2 is available locally at `output/youtube-reforge-rc2.apk` (181,419,824 bytes, SHA-256 `6bca287c6d862c103b786bde50726fe707b4ada715ac380ea4b104bd32da1678`). It identifies as `app.youtube.reforge`, version `20.40.45`, versionCode `2000000002`, and declares Android API 28 minimum. It contains 112 native libraries for ARM64, ARM32, x86, and x86_64. The persistent v2 release-key identity verified; APK Signature Scheme v3 passed. RC 1 remains preserved at `output/youtube-reforge.apk`.
 
-The official ReVanced CLI accepted the PGP signature and GitHub/Sigstore provenance for the pinned GPLv3 Patches 6.1.0 bundle, built from the developer-designated GitLab source. The official CLI applied 64 compatible patches, including six explicitly selected ReForge identity, branding, GmsCore, privacy, and Android back-gesture features. Runtime installation, playback, account login, and device behavior have not been tested. See [BUILD_REPORT.md](BUILD_REPORT.md).
+The official ReVanced CLI 6.0.0 accepted the PGP signature and public Sigstore provenance for the pinned GPLv3 Patches 6.1.0 bundle from the developer-designated GitLab source, without verification bypasses. RC 2 applies 64 compatible upstream patches plus the ReForge updater extension. Its updater bytecode, manifest, package, ABI, APK integrity, and persistent release certificate pass local automated checks. The GitHub App client ID is not configured; installation, updater operation, playback, account login, and device behavior have not been tested. See [BUILD_REPORT.md](BUILD_REPORT.md).
 
-The official API reports a newer stable Patches 6.2.1, but its source correspondence, catalog, provenance, and YouTube compatibility remain unverified. This first release uses the trusted 6.1.0 source, which declares YouTube through 20.40.45.
+The official API reports a newer stable Patches 6.2.1, but its source correspondence, catalog, provenance, and YouTube compatibility remain unverified. RC 2 uses the trusted 6.1.0 source, which declares YouTube through 20.40.45.
 
 ## Project documents
 

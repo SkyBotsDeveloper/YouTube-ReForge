@@ -1,26 +1,42 @@
 {
   "schema": "youtube-reforge-public-release/v1",
   "release": {
-    "displayName": "YouTube ReForge RC 1",
+    "displayName": "YouTube ReForge RC 2",
     "status": "private-local-candidate",
-    "publishedAt": "2026-12-12",
+    "publishedAt": "2026-12-13",
     "youtubeVersion": "20.40.45",
-    "versionCode": 2000000001,
+    "versionCode": 2000000002,
     "packageName": "app.youtube.reforge",
     "minimumAndroidApi": 28,
     "abis": ["arm64-v8a", "armeabi-v7a", "x86", "x86_64"],
     "patchVersion": "6.1.0",
-    "appliedPatchCount": 64,
-    "apkBytes": 181378864,
-    "apkSha256": "c960a84428392e2e0c4935f1fd9b3f3b0cb5b6c5efde6a11630f5290a20d4cd6",
+    "appliedPatchCount": 65,
+    "apkBytes": 181419824,
+    "apkSha256": "6bca287c6d862c103b786bde50726fe707b4ada715ac380ea4b104bd32da1678",
     "certificateSha256": "812667ABD96451D0D4C635706F290F08163242E298C34AF8BD30F1E7B0152780",
     "downloadUrl": null,
     "privateReleaseUrl": "https://github.com/SkyBotsDeveloper/YouTube-ReForge/releases",
     "downloadAvailable": false,
     "publicDistributionAuthorized": false,
     "realDeviceTested": false,
-    "updaterIntegrated": false,
+    "updaterIntegrated": true,
+    "updaterClientConfigured": false,
+    "updaterDeviceTested": false,
+    "updaterStatus": "embedded; GitHub App public client ID setup and device testing pending",
     "releaseHistory": [
+      {
+        "tag": "RC 2",
+        "date": "2026-12-13",
+        "status": "private-local-candidate",
+        "youtubeVersion": "20.40.45",
+        "patchVersion": "6.1.0",
+        "appliedPatchCount": 65,
+        "minimumAndroidApi": 28,
+        "downloadAvailable": false,
+        "realDeviceTested": false,
+        "updaterIntegrated": true,
+        "updaterClientConfigured": false
+      },
       {
         "tag": "RC 1",
         "date": "2026-12-12",
@@ -30,7 +46,8 @@
         "appliedPatchCount": 64,
         "minimumAndroidApi": 28,
         "downloadAvailable": false,
-        "realDeviceTested": false
+        "realDeviceTested": false,
+        "updaterIntegrated": false
       }
     ]
   },
@@ -38,6 +55,12 @@
     "repository": "https://gitlab.com/revanced/revanced-patches",
     "commit": "015fe10a23ea5b919a3fda6e7da2c176517ae75d",
     "license": "GNU GPL version 3",
-    "officialCliVersion": "6.0.0"
+    "officialCliVersion": "6.0.0",
+    "reforgeBuildCommit": "1753714d06f88bc7cac17315d5a13f80dd5c81d8",
+    "buildWorkflowRun": "https://github.com/SkyBotsDeveloper/YouTube-ReForge/actions/runs/49053682646",
+    "patchBundleSha256": "cdf9adda4a2ed45ccc3ddae6be8f78142f5006032311d294f4c690dc28d59f4a",
+    "artifactArchiveSha256": "93341ca2cd28b0bce2ca4d13062078296126f2807bc65a1820d5d4407192e9f3",
+    "sigstoreProvenanceVerified": true,
+    "officialCliVerificationBypassesUsed": false
   }
 }

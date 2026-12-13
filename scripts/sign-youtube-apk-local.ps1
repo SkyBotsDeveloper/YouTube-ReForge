@@ -220,10 +220,12 @@ try {
         '812667ABD96451D0D4C635706F290F08163242E298C34AF8BD30F1E7B0152780') {
         throw 'Release APK certificate does not match the existing v2 signing identity.'
     }
-    foreach ($scheme in @('v2','v3')) {
-        if ($VerifyOutput -notmatch "Verified using $scheme scheme.*?: true") {
-            throw "Release APK signature scheme $scheme did not verify."
-        }
+    # The baseline release is signed by the persistent release key with APK Signature Scheme v3.
+    # v3 is supported from Android 9 / API 28, the project's verified minimum.
+    # The alias is named v2 for key-identity generation history; it does not
+    # imply that the APK must contain the older v2 signature scheme.
+    if ($VerifyOutput -notmatch '(?m)^Verified using v3 scheme .*: true\r?$') {
+        throw 'Release APK signature scheme v3 did not verify.'
     }
     $ReleaseBadging = Invoke-Aapt @('dump','badging',$SignedPath)
     $ReleaseInfo = Get-ApkInfo $ReleaseBadging
@@ -244,7 +246,8 @@ try {
     if ($ZipFailure) { throw "Release APK ZIP integrity failed at $ZipFailure." }
 
     $ReleaseHash = Get-Sha256 $SignedPath
-    $Schemes = @('v2','v3')
+    $Schemes = @('v3')
+    if ($VerifyOutput -match '(?m)^Verified using v2 scheme .*: true\r?$') { $Schemes += 'v2' }
     if ($VerifyOutput -match 'Verified using v3\.1 scheme.*?: true') { $Schemes += 'v3.1' }
     $Record | Add-Member -MemberType NoteProperty -Name release -Value ([pscustomobject]@{
         fileName = [IO.Path]::GetFileName($OutputPath)
@@ -309,4 +312,3 @@ finally {
         throw 'Refusing to clean an unexpected temporary signing path.'
     }
 }
-

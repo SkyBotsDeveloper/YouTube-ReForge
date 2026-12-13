@@ -8,7 +8,7 @@ Record only the device manufacturer/model, Android version/API, ABI, whether Goo
 
 ## Smoke pass
 
-- [ ] Verify the supplied APK hash and signer certificate against the release values in `BUILD_REPORT.md`.
+- [ ] Verify the RC 2 APK hash and signer certificate against the release values in `BUILD_REPORT.md`.
 - [ ] Install the APK on a clean device profile. The ReForge package ID is separate from `com.google.android.youtube`; the original YouTube app can remain installed.
 - [ ] Launch ReForge, open ReVanced Settings, then force-stop and relaunch once. Note first-run crashes, permission prompts, and whether settings persist.
 - [ ] Play a public video, seek forward and backward, change quality and playback speed, rotate the device, and try the miniplayer.
@@ -26,7 +26,7 @@ For each item record pass, fail, or not applicable, plus a short symptom and tim
 
 This checklist does not replace the automated signature, manifest, ABI, provenance, or updater security checks. No runtime or manufacturer compatibility is claimed until a real result is recorded for that device.
 
-## Updater-enabled candidate (only after a verified rebuild)
+## Updater-enabled candidate (RC 2; after owner setup)
 
 - [ ] Confirm the GitHub App authorization shows its one-time code and identifies the private ReForge repository; deny/cancel and confirm no asset is fetched.
 - [ ] Complete GitHub's device flow, check that the latest stable private release metadata displays its version, SHA-256, and certificate, and cancel to confirm the temporary APK is removed.
@@ -34,4 +34,4 @@ This checklist does not replace the automated signature, manifest, ABI, provenan
 - [ ] Confirm a valid update can be offered, while tampered metadata, mismatched package/certificate/ABI, invalid or tampered metadata, and downgrade releases are rejected by automated checks before device use.
 - [ ] Revoke GitHub App authorization after the check and confirm a new update check requires fresh user authorization.
 
-This section does not apply to RC 1, which contains no updater code. Do not upload a proprietary YouTube APK to a public website or public release.
+RC 2 contains the updater code, but the GitHub App public client ID has not been configured. Complete the owner setup and rebuild before testing the flow. No updater runtime has been verified on a device. Do not upload a proprietary YouTube APK to a public website or public release.

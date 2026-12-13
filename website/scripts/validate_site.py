@@ -143,7 +143,7 @@ def validate(root: Path = ROOT) -> list[str]:
         errors.append("Release metadata schema is missing or invalid.")
     if item.get("packageName") != "app.youtube.reforge" or item.get("minimumAndroidApi") != 28:
         errors.append("Release metadata has an unexpected package or Android minimum.")
-    if item.get("appliedPatchCount") != 64 or item.get("youtubeVersion") != "20.40.45":
+    if item.get("appliedPatchCount") != 65 or item.get("youtubeVersion") != "20.40.45":
         errors.append("Release metadata does not match the verified APK candidate.")
     if not SHA256.fullmatch(item.get("apkSha256", "")) or not CERT_SHA256.fullmatch(item.get("certificateSha256", "")):
         errors.append("Release APK or signer fingerprint is malformed.")
@@ -160,17 +160,23 @@ def validate(root: Path = ROOT) -> list[str]:
         errors.append("Candidate website must not claim a private download is available before release approval.")
     if item.get("status") != "private-local-candidate":
         errors.append("The current release must remain marked as a private local candidate.")
-    if item.get("realDeviceTested") is not False or item.get("updaterIntegrated") is not False:
-        errors.append("Website must accurately report unverified runtime and updater status.")
+    if (item.get("realDeviceTested") is not False or item.get("updaterIntegrated") is not True
+            or item.get("updaterClientConfigured") is not False
+            or item.get("updaterDeviceTested") is not False):
+        errors.append("Website must report the embedded updater and unconfigured, untested state accurately.")
     history = item.get("releaseHistory")
-    if (not isinstance(history, list) or len(history) != 1
+    if (not isinstance(history, list) or len(history) != 2
             or not isinstance(history[0], dict)
-            or history[0].get("tag") != "RC 1"
+            or history[0].get("tag") != "RC 2"
             or history[0].get("status") != "private-local-candidate"
-            or history[0].get("appliedPatchCount") != 64
+            or history[0].get("appliedPatchCount") != 65
             or history[0].get("downloadAvailable") is not False
-            or history[0].get("realDeviceTested") is not False):
-        errors.append("Release history must accurately list RC 1 as an unreleased, untested candidate.")
+            or history[0].get("realDeviceTested") is not False
+            or history[0].get("updaterIntegrated") is not True
+            or history[1].get("tag") != "RC 1"
+            or history[1].get("appliedPatchCount") != 64
+            or history[1].get("updaterIntegrated") is not False):
+        errors.append("Release history must list RC 2 as the latest untested candidate and preserve RC 1.")
     if "https://github.com/ReVanced/GmsCore" not in parser.links:
         errors.append("Website must link to official ReVanced GmsCore information.")
 
