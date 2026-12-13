@@ -79,7 +79,6 @@ jobs:
           python3 scripts/compare-feature-matrix.py --self-test
           python3 -B scripts/audit-signing-workflows.py
           python3 -B scripts/audit-public-signing-environment-policy.py --self-test
-          python3 -B scripts/audit-public-signing-environment-policy.py
           python3 -B scripts/diagnose-device-log.py --self-test
           python3 -B scripts/updater_build_config.py --self-test
           python3 - <<'PY'
@@ -209,4 +208,21 @@ jobs:
           mkdir -p "$classes"
           mapfile -t sources < <(find updater/core/src/main/java updater/android/src/main/java -type f -name '*.java' -print | sort)
           javac -Xlint:all -Werror -cp "$sdk_root/platforms/android-34/android.jar" -d "$classes" "${sources[@]}"
+
+      - name: Audit live signing environment policies
+        id: signing_environment_audit
+        shell: bash
+        continue-on-error: true
+        run: python3 -B scripts/audit-public-signing-environment-policy.py
+
+      - name: Enforce signing environment policy gate
+        if: always()
+        shell: bash
+        env:
+          SIGNING_ENVIRONMENT_AUDIT_OUTCOME: ${{ steps.signing_environment_audit.outcome }}
+        run: |
+          if [[ "$SIGNING_ENVIRONMENT_AUDIT_OUTCOME" != 'success' ]]; then
+            echo 'Signing environment policy audit did not pass; release signing remains gated.' >&2
+            exit 1
+          fi
 
