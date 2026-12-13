@@ -6,7 +6,7 @@
 
 Release Candidate 2 remains preserved as a signed, structurally checked local candidate. It has not been tested on a physical Android device and is not available for public download. RC 1 remains unchanged. No RC 3 has been built.
 
-The latest source branch is draft PR [#1](https://github.com/SkyBotsDeveloper/YouTube-ReForge/pull/1). CI run [49126122166](https://github.com/SkyBotsDeveloper/YouTube-ReForge/actions/runs/49126122166) for source commit `04c699cc526ce3f6103aed9c997946a3631d8128` passed the updater-core security checks, updater build-configuration regression checks, website validation, and Android adapter compilation against API 34. A report-only follow-up commit will receive its own CI run; these checks do not constitute device runtime testing.
+The latest source branch is PR [#1](https://github.com/SkyBotsDeveloper/YouTube-ReForge/pull/1), now ready for owner review. CI runs [49126122166](https://github.com/SkyBotsDeveloper/YouTube-ReForge/actions/runs/49126122166) and [49126622508](https://github.com/SkyBotsDeveloper/YouTube-ReForge/actions/runs/49126622508) passed; the latter validated source commit `78988d272a62cce70b9e96e42e991af136bde25b` with updater-core security checks, updater build-configuration regression checks, website validation, and Android adapter compilation against API 34. These checks do not constitute device runtime testing.
 
 ## Release Candidate 2
 
@@ -32,6 +32,8 @@ The official ReVanced API reports a newer stable patch version, but its matching
 RC 2 contains an updater extension but predates the current private-delivery source changes. The private GitHub App has been registered by the owner; source integration is still under review. Device Flow access, private release retrieval, signed update metadata, and Android installation have not been exercised live or on a device. The updater is not operational in RC 2.
 
 The public website exposes release information only and has no APK download. No APK has been transferred to the private delivery repository. A future candidate requires the reviewed source and build configuration, passing CI and signature checks, and real-device smoke testing before being treated as a release.
+
+Website PR [#3](https://github.com/SkyBotsDeveloper/YouTube-ReForge-Website/pull/3) merged, and Pages deployment run [49126473858](https://github.com/SkyBotsDeveloper/YouTube-ReForge-Website/actions/runs/49126473858) completed successfully at [the public site](https://skybotsdeveloper.github.io/YouTube-ReForge-Website/). Its release metadata keeps downloads unavailable and records RC 2 as untested with a non-operational updater.
 
 ## Compatibility and tests
 
