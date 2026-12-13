@@ -16,7 +16,7 @@
 - **Patch count:** 65 succeeded: 64 compatible upstream patches plus the ReForge updater patch. No patch failures; patch log and provenance agree.
 - **Updater:** Settings preference, updater classes, `REQUEST_INSTALL_PACKAGES`, and non-exported update receiver are embedded and verified. `REFORGE_GITHUB_APP_CLIENT_ID` was empty at build time, so Device Flow is not configured and the updater is not yet operational. No device test is claimed.
 
-The patch-stage APK and temporary signing workspace are disposable and will be removed after the final report. The signed RC 2 APK, patch log, and provenance remain in `output/`.
+The 173 MiB patch-stage APK, its stage sidecars, extracted bundle copy, and temporary signing workspace were removed after validation. The signed RC 2 APK, patch log, and provenance remain in `output/`.
 
 ## Release Candidate 1 (preserved)
 
