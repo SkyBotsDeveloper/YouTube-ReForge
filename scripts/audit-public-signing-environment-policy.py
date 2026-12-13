@@ -109,11 +109,11 @@ def main() -> int:
             errors.append(f"{name}: protection policy check failed ({', '.join(problems)}).")
         if not type_known:
             unknown_types.append(name)
-    if errors:
-        raise SystemExit("\n".join(errors))
     if unknown_types:
         print("Environment API checks passed; branch-versus-tag type must be verified in Settings UI: " + ", ".join(unknown_types))
-    else:
+    if errors:
+        raise SystemExit("\n".join(errors))
+    if not unknown_types:
         print("Both signing environments passed the read-only protection policy audit.")
     return 0
 
