@@ -1,7 +1,8 @@
 [CmdletBinding()]
 param(
     [string] $Repository = 'SkyBotsDeveloper/YouTube-ReForge',
-    [switch] $PermitLegacyRepositorySecrets
+    [switch] $PermitLegacyRepositorySecrets,
+    [switch] $ConfirmBranchOnlyInUi
 )
 
 $ErrorActionPreference = 'Stop'
@@ -80,22 +81,16 @@ if ($LASTEXITCODE -ne 0 -or $repositoryInfo.full_name -ne $Repository -or
     throw 'The active account lacks verified admin access to the public source repository; no secrets were changed.'
 }
 
+$environmentAudit = Join-Path $PSScriptRoot 'verify-signing-environments.ps1'
+$auditArguments = @('-Repository', $Repository)
+if ($ConfirmBranchOnlyInUi) { $auditArguments += '-ConfirmBranchOnlyInUi' }
+& $environmentAudit @auditArguments | Out-Null
+if ($LASTEXITCODE -ne 0) { throw 'Signing environment audit failed; no secrets were changed.' }
+
 $environmentName = 'reforge-patch-signing'
-$userIdText = (& $gh.Source api user --jq .id 2>$null | Out-String).Trim()
-if ($LASTEXITCODE -ne 0 -or $userIdText -notmatch '^[1-9][0-9]{0,14}$') { throw 'Could not verify the GitHub environment reviewer identity.' }
 $environmentText = & $gh.Source api "repos/$Repository/environments/$environmentName" 2>$null
 if ($LASTEXITCODE -ne 0) { throw "The protected environment $environmentName is missing; configure it before sending signing material." }
 $environment = $environmentText | ConvertFrom-Json
-$reviewerIds = @($environment.protection_rules | Where-Object { $_.type -eq 'required_reviewers' } |
-    ForEach-Object { $_.reviewers } | ForEach-Object { $_.reviewer.id })
-$branchPoliciesText = & $gh.Source api "repos/$Repository/environments/$environmentName/deployment-branch-policies" 2>$null
-if ($LASTEXITCODE -ne 0) { throw "Could not verify the $environmentName branch restriction; no secrets were changed." }
-$branchPolicies = @(($branchPoliciesText | ConvertFrom-Json).branch_policies)
-if (($reviewerIds -notcontains [long]$userIdText) -or
-    $environment.deployment_branch_policy.custom_branch_policies -ne $true -or
-    -not ($branchPolicies | Where-Object { $_.name -ceq 'main' })) {
-    throw "The $environmentName environment must require the owner as reviewer and allow only main before signing material is sent."
-}
 
 $names = @('REFORGE_RVP_PGP_PRIVATE_KEY', 'REFORGE_RVP_PGP_PASSPHRASE')
 $existingRepoSecrets = (& $gh.Source secret list --repo $Repository 2>$null | Out-String)
@@ -111,10 +106,14 @@ foreach ($name in $names) {
     }
 }
 
-$existingVariables = (& $gh.Source variable list --repo $Repository 2>$null | Out-String)
-if ($LASTEXITCODE -ne 0) { throw 'Could not inspect repository variable names; refusing to overwrite anything.' }
-if ($existingVariables -match '(?m)^\s*REFORGE_RVP_SIGNING_FINGERPRINT\s') {
-    throw 'Repository variable REFORGE_RVP_SIGNING_FINGERPRINT already exists. Review it explicitly before provisioning this signer.'
+$existingVariablesText = (& $gh.Source variable list --repo $Repository --json name,value 2>$null | Out-String)
+if ($LASTEXITCODE -ne 0) { throw 'Could not inspect repository variable names and public values.' }
+$existingVariables = @($existingVariablesText | ConvertFrom-Json)
+$existingFingerprintVariables = @($existingVariables | Where-Object { $_.name -ceq 'REFORGE_RVP_SIGNING_FINGERPRINT' })
+if ($existingFingerprintVariables.Count -gt 1) { throw 'Multiple PGP fingerprint variables were returned; nothing was changed.' }
+$setFingerprintVariable = $existingFingerprintVariables.Count -eq 0
+if (-not $setFingerprintVariable -and $existingFingerprintVariables[0].value -cne $fingerprint) {
+    throw 'Existing repository PGP fingerprint differs from the local persistent v2 identity; nothing was changed.'
 }
 
 Add-Type -AssemblyName System.Security
@@ -125,7 +124,31 @@ try {
     $passphraseBytes = [Security.Cryptography.ProtectedData]::Unprotect(
         $cipher, $null, [Security.Cryptography.DataProtectionScope]::CurrentUser
     )
-    if ($passphraseBytes.Length -lt 32) { throw 'The decrypted signing passphrase is unexpectedly short.' }
+    $passphraseValid = $passphraseBytes.Length -eq 64
+    if ($passphraseValid) {
+        foreach ($byte in $passphraseBytes) {
+            if (($byte -lt 48 -or $byte -gt 57) -and ($byte -lt 65 -or $byte -gt 70) -and ($byte -lt 97 -or $byte -gt 102)) {
+                $passphraseValid = $false
+                break
+            }
+        }
+    }
+    if (-not $passphraseValid) {
+        throw 'The decrypted PGP signing passphrase does not match the existing v2 format; no signing material was sent.'
+    }
+
+    $gpgCommand = Get-Command gpg -ErrorAction SilentlyContinue
+    $gpgPath = if ($gpgCommand) { $gpgCommand.Source } else { Join-Path $env:ProgramFiles 'Git\usr\bin\gpg.exe' }
+    if (-not (Test-Path -LiteralPath $gpgPath -PathType Leaf)) {
+        throw 'GnuPG is required to verify the local private-key fingerprint; no signing material was sent.'
+    }
+    $keyRecords = @(& $gpgPath --no-options --batch --with-colons --import-options show-only --dry-run --import $privateKeyPath 2>$null)
+    if ($LASTEXITCODE -ne 0) { throw 'GnuPG could not inspect the local private key in read-only mode; no signing material was sent.' }
+    $keyFingerprints = @($keyRecords | Where-Object { $_ -match '^fpr:' } |
+        ForEach-Object { ($_ -split ':')[9].ToUpperInvariant() })
+    if ($fingerprint -notin $keyFingerprints) {
+        throw 'The local private key does not match the saved PGP v2 fingerprint; no signing material was sent.'
+    }
     $privateKeyBytes = [IO.File]::ReadAllBytes($privateKeyPath)
 
     Invoke-GhInput -Arguments @('secret', 'set', 'REFORGE_RVP_PGP_PRIVATE_KEY', '--repo', $Repository, '--env', $environmentName) -InputBytes $privateKeyBytes
@@ -136,8 +159,16 @@ try {
     if ($LASTEXITCODE -ne 0 -or @($names | Where-Object { $verifiedEnvironmentSecrets -notmatch "(?m)^\s*$([regex]::Escape($_))\s" }).Count -ne 0) {
         throw 'Environment-scoped signing secrets could not be read back by name; repository-scoped copies were left untouched.'
     }
-    & $gh.Source variable set REFORGE_RVP_SIGNING_FINGERPRINT --body $fingerprint --repo $Repository
-    if ($LASTEXITCODE -ne 0) { throw 'GitHub CLI failed to store the public PGP fingerprint variable.' }
+    if ($setFingerprintVariable) {
+        & $gh.Source variable set REFORGE_RVP_SIGNING_FINGERPRINT --body $fingerprint --repo $Repository
+        if ($LASTEXITCODE -ne 0) { throw 'GitHub CLI failed to store the public PGP fingerprint variable.' }
+    }
+    $verifiedVariables = @((& $gh.Source variable list --repo $Repository --json name,value 2>$null | Out-String) | ConvertFrom-Json)
+    if ($LASTEXITCODE -ne 0 -or @($verifiedVariables | Where-Object {
+        $_.name -ceq 'REFORGE_RVP_SIGNING_FINGERPRINT' -and $_.value -ceq $fingerprint
+    }).Count -ne 1) {
+        throw 'Public PGP fingerprint variable could not be verified; environment secrets remain staged and repository secrets remain unchanged.'
+    }
     'Configured the PGP key and passphrase in the reviewer-gated patch-signing environment plus the public fingerprint. Secret contents were not printed.'
     if ($PermitLegacyRepositorySecrets -and $existingRepoSecrets) {
         'Prior repository-scoped secret copies were left unchanged. After verifying the environment-scoped signed-bundle workflow, remove only the named legacy repository-scoped copies.'
@@ -148,3 +179,4 @@ finally {
     if ($passphraseBytes) { [Array]::Clear($passphraseBytes, 0, $passphraseBytes.Length) }
     if ($privateKeyBytes) { [Array]::Clear($privateKeyBytes, 0, $privateKeyBytes.Length) }
 }
+

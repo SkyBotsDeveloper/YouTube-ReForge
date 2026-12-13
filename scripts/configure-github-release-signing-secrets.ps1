@@ -1,7 +1,8 @@
 [CmdletBinding()]
 param(
     [string] $Repository = 'SkyBotsDeveloper/YouTube-ReForge',
-    [switch] $PermitLegacyRepositorySecrets
+    [switch] $PermitLegacyRepositorySecrets,
+    [switch] $ConfirmBranchOnlyInUi
 )
 
 $ErrorActionPreference = 'Stop'
@@ -78,22 +79,13 @@ if ($LASTEXITCODE -ne 0 -or $repositoryInfo.full_name -ne $Repository -or
     throw 'The active account lacks verified admin access to the public source repository; no secrets were changed.'
 }
 
+$environmentAudit = Join-Path $PSScriptRoot 'verify-signing-environments.ps1'
+$auditArguments = @('-Repository', $Repository)
+if ($ConfirmBranchOnlyInUi) { $auditArguments += '-ConfirmBranchOnlyInUi' }
+& $environmentAudit @auditArguments | Out-Null
+if ($LASTEXITCODE -ne 0) { throw 'Signing environment audit failed; no secrets were changed.' }
+
 $environmentName = 'reforge-release-signing'
-$userIdText = (& $gh.Source api user --jq .id 2>$null | Out-String).Trim()
-if ($LASTEXITCODE -ne 0 -or $userIdText -notmatch '^[1-9][0-9]{0,14}$') { throw 'Could not verify the GitHub environment reviewer identity.' }
-$environmentText = & $gh.Source api "repos/$Repository/environments/$environmentName" 2>$null
-if ($LASTEXITCODE -ne 0) { throw "The protected environment $environmentName is missing; configure it before sending signing material." }
-$environment = $environmentText | ConvertFrom-Json
-$reviewerIds = @($environment.protection_rules | Where-Object { $_.type -eq 'required_reviewers' } |
-    ForEach-Object { $_.reviewers } | ForEach-Object { $_.reviewer.id })
-$branchPoliciesText = & $gh.Source api "repos/$Repository/environments/$environmentName/deployment-branch-policies" 2>$null
-if ($LASTEXITCODE -ne 0) { throw "Could not verify the $environmentName branch restriction; no secrets were changed." }
-$branchPolicies = @(($branchPoliciesText | ConvertFrom-Json).branch_policies)
-if (($reviewerIds -notcontains [long]$userIdText) -or
-    $environment.deployment_branch_policy.custom_branch_policies -ne $true -or
-    -not ($branchPolicies | Where-Object { $_.name -ceq 'main' })) {
-    throw "The $environmentName environment must require the owner as reviewer and allow only main before signing material is sent."
-}
 
 $names = @('REFORGE_ANDROID_KEYSTORE_BASE64','REFORGE_ANDROID_KEYSTORE_PASSWORD')
 $existingRepoSecrets = (& $gh.Source secret list --repo $Repository 2>$null | Out-String)
@@ -113,6 +105,7 @@ $encryptedPassphrase = [IO.File]::ReadAllBytes($passphrasePath)
 $passphrase = $null
 $keystoreBytes = $null
 $keystoreBase64 = $null
+$certificates = $null
 try {
     $passphrase = [Security.Cryptography.ProtectedData]::Unprotect(
         $encryptedPassphrase, $null, [Security.Cryptography.DataProtectionScope]::CurrentUser
@@ -122,6 +115,22 @@ try {
         throw 'The protected release-keystore passphrase has an unexpected v2 format.'
     }
     $keystoreBytes = [IO.File]::ReadAllBytes($keystorePath)
+    $certificates = [Security.Cryptography.X509Certificates.X509Certificate2Collection]::new()
+    $certificates.Import(
+        $keystoreBytes,
+        $plain,
+        [Security.Cryptography.X509Certificates.X509KeyStorageFlags]::EphemeralKeySet
+    )
+    $matchingPrivateCertificates = @($certificates | Where-Object {
+        if ($_.HasPrivateKey) {
+            $hash = [Convert]::ToHexString($_.GetCertHash([Security.Cryptography.HashAlgorithmName]::SHA256))
+            $hash -ceq $certificateFingerprint
+        }
+        else { $false }
+    })
+    if ($matchingPrivateCertificates.Count -ne 1) {
+        throw 'The PKCS#12 does not contain exactly one private-key certificate matching the existing v2 release identity.'
+    }
     $keystoreBase64 = [Text.Encoding]::ASCII.GetBytes([Convert]::ToBase64String($keystoreBytes))
     Send-GhSecret -Name 'REFORGE_ANDROID_KEYSTORE_BASE64' -Value $keystoreBase64
     Send-GhSecret -Name 'REFORGE_ANDROID_KEYSTORE_PASSWORD' -Value $passphrase
@@ -139,4 +148,6 @@ finally {
     foreach ($bytes in @($encryptedPassphrase,$passphrase,$keystoreBytes,$keystoreBase64)) {
         if ($bytes) { [Array]::Clear($bytes, 0, $bytes.Length) }
     }
+    if ($certificates) { foreach ($certificate in $certificates) { $certificate.Dispose() } }
 }
+

@@ -75,8 +75,9 @@ jobs:
           bash -n scripts/sign-youtube-apk.sh
           bash -n scripts/build-revanced-patches.sh
           bash -n scripts/check-upstream-drift.sh
-          python3 -m py_compile branding/generate_icon.py scripts/create-release-metadata.py scripts/inspect-source-apk.py scripts/audit-patches.py scripts/compare-feature-matrix.py
+          python3 -m py_compile branding/generate_icon.py scripts/create-release-metadata.py scripts/inspect-source-apk.py scripts/audit-patches.py scripts/compare-feature-matrix.py scripts/audit-signing-workflows.py
           python3 scripts/compare-feature-matrix.py --self-test
+          python3 -B scripts/audit-signing-workflows.py
           python3 -B scripts/diagnose-device-log.py --self-test
           python3 -B scripts/updater_build_config.py --self-test
           python3 - <<'PY'

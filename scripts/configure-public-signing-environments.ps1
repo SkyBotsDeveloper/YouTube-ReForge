@@ -1,6 +1,7 @@
 [CmdletBinding()]
 param(
-    [string] $Repository = 'SkyBotsDeveloper/YouTube-ReForge'
+    [string] $Repository = 'SkyBotsDeveloper/YouTube-ReForge',
+    [switch] $ConfirmBranchOnlyInUi
 )
 
 $ErrorActionPreference = 'Stop'
@@ -35,19 +36,34 @@ foreach ($environmentName in $environmentNames) {
         $existingText = & $gh.Source api "repos/$Repository/environments/$environmentName"
         if ($LASTEXITCODE -ne 0) { throw "Could not inspect existing environment $environmentName; it was not changed." }
         $existing = $existingText | ConvertFrom-Json
-        $existingReviewers = @($existing.protection_rules | Where-Object { $_.type -eq 'required_reviewers' } |
-            ForEach-Object { $_.reviewers } | ForEach-Object { $_.reviewer.id })
+        $reviewRules = @($existing.protection_rules | Where-Object { $_.type -ceq 'required_reviewers' })
+        $existingReviewers = if ($reviewRules.Count -eq 1) { @($reviewRules[0].reviewers) } else { @() }
         $existingPolicy = $existing.deployment_branch_policy
         $policiesText = & $gh.Source api "repos/$Repository/environments/$environmentName/deployment-branch-policies"
         if ($LASTEXITCODE -ne 0) { throw "Could not verify branch policy for existing environment $environmentName." }
         $policies = @(($policiesText | ConvertFrom-Json).branch_policies)
-        if (($existingReviewers -contains $reviewerId) -and
-                ($existingPolicy.custom_branch_policies -eq $true) -and
-                ($policies.name -ccontains 'main')) {
-            Write-Output "Environment $environmentName already has the expected reviewer and main-only policy; left unchanged."
-            continue
+        if ($existing.can_admins_bypass -ne $false) {
+            throw "Environment $environmentName still allows administrator bypass. Disable that option in Settings > Environments before provisioning signing secrets."
         }
-        throw "Environment $environmentName already exists with different protection. It was left unchanged; review it manually before running sign workflows."
+        if ($reviewRules.Count -ne 1 -or $existingReviewers.Count -ne 1 -or
+            $existingReviewers[0].type -cne 'User' -or
+            $existingReviewers[0].reviewer.id -ne $reviewerId -or
+            $reviewRules[0].prevent_self_review -ne $false) {
+            throw "Environment $environmentName must require only the authenticated owner, with prevent_self_review=false. It was left unchanged."
+        }
+        if ($existingPolicy.custom_branch_policies -ne $true -or $existingPolicy.protected_branches -ne $false -or
+            $policies.Count -ne 1 -or $policies[0].name -cne 'main') {
+            throw "Environment $environmentName must allow exactly one selected policy named main. It was left unchanged."
+        }
+        $typeProperty = $policies[0].PSObject.Properties['type']
+        if ($typeProperty -and $policies[0].type -cne 'branch') {
+            throw "Environment $environmentName main policy is tag-scoped. It was left unchanged."
+        }
+        if (-not $typeProperty -and -not $ConfirmBranchOnlyInUi) {
+            throw "GitHub omitted the branch/tag type for $environmentName. Verify Ref type=Branch and no Tag rules in Settings, then rerun with -ConfirmBranchOnlyInUi."
+        }
+        Write-Output "Environment $environmentName passed the API-visible checks and was left unchanged."
+        continue
     }
 
     $payload = @{
@@ -67,11 +83,20 @@ foreach ($environmentName in $environmentNames) {
     if ($LASTEXITCODE -ne 0) { throw "Could not verify branch policy for $environmentName." }
     $policies = @(($policiesText | ConvertFrom-Json).branch_policies)
     if (-not ($policies | Where-Object { $_.name -ceq 'main' })) {
-        $branchPayload = @{ name = 'main' } | ConvertTo-Json -Compress
+        if ($policies.Count -ne 0) { throw "Environment $environmentName already has an unexpected deployment policy; it was left unchanged." }
+        $branchPayload = @{ name = 'main'; type = 'branch' } | ConvertTo-Json -Compress
         $branchPayload | & $gh.Source api --method POST "repos/$Repository/environments/$environmentName/deployment-branch-policies" --input - --jq .name
         if ($LASTEXITCODE -ne 0) { throw "Failed to restrict $environmentName to main." }
     }
+
+    $verifyText = & $gh.Source api "repos/$Repository/environments/$environmentName"
+    if ($LASTEXITCODE -ne 0) { throw "Could not verify the new environment $environmentName." }
+    $verified = $verifyText | ConvertFrom-Json
+    if ($verified.can_admins_bypass -ne $false) {
+        throw "Environment $environmentName was created, but GitHub's default administrator bypass must be disabled in Settings > Environments before signing secrets can be provisioned."
+    }
 }
 
-Write-Output 'Configured both signing environments with the authenticated owner as the required reviewer and main-only deployment policy.'
-Write-Output 'Move the existing release/signing secrets to the matching environment secret stores before running a signing workflow.'
+Write-Output 'Both signing environments passed the API-visible owner, branch-policy, and administrator-bypass checks.'
+Write-Output 'No signing secrets were migrated by this script.'
+
