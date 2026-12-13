@@ -20,6 +20,10 @@ on:
         required: true
         default: false
         type: boolean
+  push:
+    branches: [main]
+    paths:
+      - '.github/release-sequence-reservation.txt'
 
 permissions:
   contents: read
@@ -31,7 +35,7 @@ concurrency:
 jobs:
   patch:
     name: Verify inputs and patch without release keys
-    if: github.ref == 'refs/heads/main' && inputs.source_apk_privately_uploaded_with_permission
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.source_apk_privately_uploaded_with_permission
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
