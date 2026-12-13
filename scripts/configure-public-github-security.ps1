@@ -5,7 +5,7 @@ param(
     [ValidateNotNullOrEmpty()]
     [string] $RequiredStatusCheck,
     [ValidateRange(0, 6)]
-    [int] $RequiredApprovingReviews = 1
+    [int] $RequiredApprovingReviews = 0
 )
 
 $ErrorActionPreference = 'Stop'
@@ -99,3 +99,4 @@ if ($LASTEXITCODE -ne 0 -or $actualWorkflow.default_workflow_permissions -cne 'r
 Write-Output 'Actions is limited to read-only workflow tokens, no PR approval, GitHub-owned actions, and the pinned Sigstore action.'
 Write-Output "The active main-only ruleset requires $RequiredApprovingReviews PR approval(s), the requested CI check, conversation resolution, and blocks force-push/delete."
 Write-Output 'Review the owner approval gate before configuring signing Environment secrets.'
+

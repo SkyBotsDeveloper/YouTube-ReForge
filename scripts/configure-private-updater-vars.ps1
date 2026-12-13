@@ -1,7 +1,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)]
-    [ValidatePattern('^Iv1\.[A-Za-z0-9]{8,128}$')]
+    [ValidatePattern('^(Iv1\.[A-Za-z0-9]{8,128}|Iv23[A-Za-z0-9]{8,128})$')]
     [string] $GitHubAppClientId
 )
 
@@ -54,3 +54,4 @@ foreach ($name in $expected.Keys) {
 }
 Write-Output 'Verified the two non-secret updater variables on the public source repository.'
 Write-Output 'No token, client secret, key, or private asset was stored.'
+

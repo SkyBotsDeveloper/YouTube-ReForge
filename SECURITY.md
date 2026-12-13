@@ -1,50 +1,21 @@
-# Security and signing
+# Security policy
 
-## Verified release
+YouTube ReForge is unofficial software. Treat every build as untrusted until its source, provenance, signature, package identity, and integrity have been independently verified.
 
-- The project uses the developer-designated official ReVanced GitLab source, Patches 6.1.0 at commit `015fe10a23ea5b919a3fda6e7da2c176517ae75d`, GPLv3. The source archive, build checksums, and provenance accompany the RVP.
-- The signed RVP was checked by the pinned official ReVanced CLI 6.0.0 with its PGP public key, detached signature, Sigstore SLSA provenance bundle, and GitHub repository identity. No bypass flags were used. The PGP key is the existing ReForge project identity, not an upstream ReVanced key.
-- RC 2's RVP was built in Actions run `49053682646` from ReForge commit `1753714d06f88bc7cac17315d5a13f80dd5c81d8`, Patches commit `015fe10a23ea5b919a3fda6e7da2c176517ae75d`, and RVP SHA-256 `cdf9adda4a2ed45ccc3ddae6be8f78142f5006032311d294f4c690dc28d59f4a`. Cosign published the authorized SLSA attestation to Sigstore's transparency log; Cosign and official ReVanced CLI verification both passed. The predicate contains the workflow/ref, build commit, patch-bundle digest, pinned public source dependency commits, and hosted-runner identity. GitHub Actions certificate claims include only the approved repository/workflow identifiers and run URL; no actor name/email, APK, private source, credentials, or signing keys were published.
-- RC 2 at `output/youtube-reforge-rc2.apk` passed local ZIP, manifest, package/version/minSdk, ABI/native-library, updater-class and manifest, APK v3-signature, certificate, and provenance checks. It remains an untested local candidate and is not uploaded to a public release.
-- The final local APK passed ZIP integrity, package/version/minSdk, ABI/library-hash, patch-log/provenance, `apksigner verify`, and certificate-pin checks. It is signed with the persistent v2 Android release identity. The artifact is private personal-use output and is not uploaded to GitHub.
-- The official API reports stable 6.2.1, newer than the used source pin. Its source correspondence, full catalog, signature, and provenance remain unverified; it is not silently substituted.
+## Project safeguards
 
-## Persistent identities and backup
+- Keep private signing material, credentials, recovery data, and local APK inputs out of source control and public releases.
+- Use authenticated build provenance and signature checks. Do not bypass verification failures.
+- Keep signing operations separate from untrusted pull-request code and require user review before release signing or installation.
+- Update metadata must be authenticated and bind the package, version, signing certificate, Android SDK floor, device ABI, size, and SHA-256. Reject downgrade or mismatched artifacts.
+- Use HTTPS and Android's normal package-installer confirmation. The updater must not silently install APKs or collect Google account credentials.
+- Do not distribute modified proprietary YouTube APKs through the public source repository, website, or anonymous hosting.
 
-The existing PGP, Android release, and ECDSA update-metadata identities were reused without regeneration or replacement. Private keys are excluded from Git and the APK. The Android signing passphrase was unprotected from its existing CurrentUser DPAPI blob only in process memory for the local release step. GitHub Actions secret values are not recorded here.
+## Reporting a vulnerability
 
-The owner-authorized AES-256-GCM encrypted cloud-mounted backup was read back and decrypted for authentication/integrity verification (12,013 bytes). Provider-side synchronization is not independently confirmed; no physical offline copy exists yet. The owner accepted encrypted cloud backup as the current prerequisite and may add offline media later.
+Do not post credentials, private keys, unpublished APKs, or unredacted account/device data in an issue. Use GitHub's private vulnerability reporting option for this repository when available; otherwise contact the project maintainer privately through GitHub.
 
-## Build and update controls
+## Scope and limitations
 
-- The patcher verifies the PGP signature and Sigstore build provenance with official CLI flags; no verification bypass is used.
-- The signing workflow validates source provenance before secret access and signs in a separate job. The proprietary input APK was not uploaded for this release; CI transfer stays explicitly rights-gated.
-- Release signing uses the existing persistent Android v2 identity. The PGP, Android, and update-metadata keys remain separate. Values are not in tracked files. The GitHub secrets API is unavailable through this connected session, so current GitHub secret names and scopes could not be read. The remote signing workflows still reference repository-scoped secret names and do not declare an Environment gate; the local environment-gated workflow and secret-provisioning edits have not been published or run.
-- The update core verifies canonical signed metadata, HTTPS host allowlists, package/version/certificate/SDK/ABI, anti-downgrade policy, file length, and APK SHA-256. It permits only the reviewed one-hop GitHub asset redirect and does not forward the bearer token. The Android adapter uses `PackageInstaller` and Android user confirmation.
-- RC 2 embeds the updater UI and extension. Its old updater target was the now-public source repository, so it cannot deliver private assets. The client ID is not configured, no production update metadata/signature or private Release assets exist, and the app has not been runtime-tested. No GitHub token or other private repository credential is embedded in the APK.
+A successful build or cryptographic check does not establish that an APK works on a particular device. Physical-device installation, playback, account behavior, and OEM-specific behavior must be reported separately from automated test results.
 
-## Public source-repository audit (2026-12-13)
-
-GitHub's live API reports `SkyBotsDeveloper/YouTube-ReForge` as **public**, with one unprotected `main` branch, no tags, and no Releases. The current tree contains source, documentation, workflows, and a website template; it contains no APK, keystore, signing private key, or credential file. The separate public Pages repository also contains no APK download. The owner created the delivery repository as private; its ID and visibility were rechecked through the connected GitHub API.
-
-The reachable Git history has 103 commits. I enumerated all 103 commit trees and scanned 287 unique tracked blob versions (excluding the tracked PNG image) for private-key blocks, common GitHub/cloud token formats, literal credentials, DPAPI blobs, APK binaries, and user-specific machine paths. No signing key, usable token, password/recovery phrase, DPAPI blob, or APK binary was found. The one private-key marker match is the diagnostic script's deliberate redaction rule, not key material. The GitHub secret-scanning API is not available through the connected API, so this pattern scan is not a substitute for GitHub secret scanning or an absolute guarantee.
-
-**Confirmed identifying-data exposure:** commit metadata in all 103 reachable commits exposes the account's author name and email address. Several public Actions signing logs also contain an email address. Earlier public build/upstream report revisions contained workstation-profile paths. These are public-history disclosures and are not the authorized Sigstore certificate claims. The current local report uses a repository-relative APK path and omits the mounted backup path; removing historical paths from prior commits requires owner-approved history remediation. Do not reuse the exposed email in future commits; configure GitHub's verified `users.noreply.github.com` author address before publishing more changes.
-
-The Actions API lists 62 runs (59 push, 3 workflow-dispatch), 98 jobs, and 24 artifacts. No run came from a pull request or fork. I retrieved 70 available job logs; skipped/cancelled jobs had no downloadable log. Pattern scans of those logs found no signing-key block, known token format, DPAPI blob, or APK filename; some logs contain email addresses. All artifacts are 8.7 MB or smaller and their workflows upload only patch-source/RVP verification artifacts, not the 173 MiB proprietary APK. No public Releases or tags exist.
-
-Across 26 workflow-file versions in reachable history, all external Actions references are pinned to full commit SHAs; no `pull_request` or `pull_request_target` trigger was found. Workflow and job token permissions are read-only except `id-token: write` in the Sigstore attestation jobs. The live `main` branch is unprotected, so anyone with write access can change workflow code. At the current remote `main`, `build-patches.yml`, `sign-existing-patches.yml`, and `patch-and-sign-youtube.yml` do not gate their secret-consuming signing jobs with deployment Environments; the Android patch-and-sign workflow uses repository-scoped secret names. The GitHub API connector does not expose current secret values/scopes or environment protection state. Treat remote signing as not yet protected: do not dispatch it until the environment workflow and owner approval rules are actually configured. Protect `main`, review workflow changes, and move signing secrets to their matching protected Environments. The local helpers now verify public-repository admin access and environment reviewer/main policy before writing environment-scoped secrets; they were not executed.
-
-The updater targets a separate private repository, `SkyBotsDeveloper/YouTube-ReForge-Private-Releases` (GitHub repository ID `1494841928`, verified `private`). It contains only non-sensitive documentation and CODEOWNERS, with no releases or assets. Current code changes are in draft source PR #1 and remain unbuilt into a new APK; RC 1 and RC 2 remain unchanged. No private APK bytes were uploaded. The current local website metadata reflects the private repository but keeps downloads unavailable; its latest wording correction has not yet been deployed. See `UPDATER.md` for the reviewed GitHub App and private-asset design.
-
-See `UPDATER.md` for current hosting and setup. Never publicly distribute the proprietary modified YouTube APK. Real-device installation and runtime behavior remain untested.
-
-## Continuation state after private-repository creation (2026-12-13)
-
-GitHub API checks confirm the public source repository and public Pages repository remain public. `SkyBotsDeveloper/YouTube-ReForge-Private-Releases` is private, ID `1494841928`; it now contains only a README, security policy, and owner CODEOWNERS file. It has no Actions workflow, APK, release, credential, or signing secret. Its `main` branch is not yet protected.
-
-The source repository still has an unprotected `main` branch and no repository rulesets. The connected GitHub API can read but cannot change Actions administration settings, rulesets, Environments, or secrets. New source helpers prepare the read-only Actions token policy, disable Actions PR approval, allow only GitHub-owned and the pinned Sigstore action, require a reviewed main PR and CI, and configure reviewer-gated signing Environments. They have not been run because the local `gh` authentication/DNS path is unavailable in this execution environment. Do not expose signing secrets until those policies are verified and any legacy repository-scoped signing secrets have been safely migrated/removed.
-
-GitHub documents secret scanning as automatically available for public repositories. The connected API does not expose the repository's secret-scanning alert list, so this session cannot verify alert state. A separate scan of 47 local candidate text/source files found no credential token, private-key block, local profile path, or non-synthetic email address; 46 changed files are represented in source PR #1. This scan does not replace GitHub's historical secret alerts or push protection. The owner explicitly directed that the 103-commit history not be rewritten; all existing commit IDs, tags, and references remain unchanged. New API-created commits in the private delivery repository were read back and verified to use the account's GitHub noreply address.
-
-No GitHub App is registered yet. The private release repository has no APK assets, and RC 1 and RC 2 remain untouched. Source PR #1 passed GitHub Actions run `49095614328`, including Android API 34 adapter compilation; no RC 3 or runtime claim is made.

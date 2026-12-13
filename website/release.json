@@ -15,8 +15,8 @@
     "apkSha256": "6bca287c6d862c103b786bde50726fe707b4ada715ac380ea4b104bd32da1678",
     "certificateSha256": "812667ABD96451D0D4C635706F290F08163242E298C34AF8BD30F1E7B0152780",
     "downloadUrl": null,
-    "privateDeliveryRepository": "SkyBotsDeveloper/YouTube-ReForge-Private-Releases",
-    "privateDeliveryRepositoryProvisioned": true,
+    "privateDeliveryConfigured": true,
+    "privateReleaseAssetsAvailable": false,
     "downloadAvailable": false,
     "publicDistributionAuthorized": false,
     "realDeviceTested": false,
@@ -26,7 +26,7 @@
     "updaterDeviceTested": false,
     "updaterEmbeddedEndpoint": "public-source-repository",
     "updaterPrivateDeliveryRetargetBuilt": false,
-    "updaterStatus": "embedded in RC 2 but non-operational: RC 2 targets public source releases; corrected private-delivery source is not configured or built",
+    "updaterStatus": "not operational in RC 2: this candidate predates the private-delivery source integration and has not been device-tested",
     "releaseHistory": [
       {
         "tag": "RC 2",
@@ -69,3 +69,4 @@
     "officialCliVerificationBypassesUsed": false
   }
 }
+

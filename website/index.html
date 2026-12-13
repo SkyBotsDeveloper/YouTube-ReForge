@@ -39,7 +39,7 @@
           <a class="button button-primary" href="#release">See the verified build</a>
           <a class="button button-quiet" href="#features">Explore features <span aria-hidden="true">↓</span></a>
         </div>
-        <p class="candidate-note"><span class="pill">Build candidate</span> RC 2 embeds updater code, but it still targets public source releases. The private-delivery retarget is not built, and device checks are pending.</p>
+        <p class="candidate-note"><span class="pill">Build candidate</span> RC 2 embeds updater code, but still targets public source releases. Updated private-delivery source is under review and is not built into this candidate; device checks are pending.</p>
       </div>
       <aside class="hero-card" aria-label="Current build summary">
         <div class="card-topline"><span class="spark" aria-hidden="true">✳</span><span>Current build</span><span class="card-tag">LOCAL</span></div>
@@ -141,11 +141,11 @@
         </div>
         <div class="download-state" role="status">
           <span class="lock-glyph" aria-hidden="true">⌑</span>
-          <div><strong>No APK download is available</strong><span>RC 2 is an untested local candidate. Its updater targets the public source repository and cannot fetch private APK assets. The private-delivery retarget is unbuilt.</span></div>
+          <div><strong>No APK download is available</strong><span>RC 2 is an untested local candidate. Its updater targets public source releases and cannot fetch private APK assets. Updated private-delivery source is not part of this candidate.</span></div>
           <span class="state-pill">CANDIDATE</span>
         </div>
-        <p class="owner-access-note">The public source and website repositories remain public. The separate delivery repository is private and contains no release assets. The owner must finish read-only GitHub App setup before a private update flow can be built and tested.</p>
-        <p class="owner-access-note">Private delivery repository: <code>SkyBotsDeveloper/YouTube-ReForge-Private-Releases</code> (verified private; no APK release). RC 2 still targets public source releases. Its corrected private-delivery updater is source-only and unbuilt.</p>
+        <p class="owner-access-note">A private delivery channel is configured but contains no release assets. The owner reports that the GitHub App is registered and installed; live authorization and repository access have not been tested.</p>
+        <p class="owner-access-note">RC 2 still targets public source releases. Updated private-delivery updater source is under review and has not been built or tested on a device.</p>
       </div>
     </section>
 
@@ -153,13 +153,13 @@
       <div class="section-heading">
         <p class="eyebrow">Install only an approved build</p>
         <h2 id="install-title">A careful path<br><span>from download to first launch.</span></h2>
-        <p>RC 2 remains an untested local candidate and is not available for installation from this site. Its updater cannot access private releases, and the private delivery repository has no release assets.</p>
+        <p>RC 2 remains an untested local candidate and is not available for installation from this site. Its updater cannot access private releases, and the private delivery channel has no release assets.</p>
       </div>
       <div class="install-grid">
         <article class="install-card">
           <span class="feature-index">01 / PRIVATE ACCESS</span>
           <h3>Sign in to GitHub</h3>
-          <p>After the owner provisions the private delivery repository and authorizes a tested build, sign in to GitHub with an account that has access. This public website never handles GitHub credentials.</p>
+          <p>When an approved candidate is available, authorize its in-app GitHub flow with an account that can read the private release. This public website never handles GitHub credentials.</p>
         </article>
         <article class="install-card">
           <span class="feature-index">02 / VERIFY</span>
@@ -190,7 +190,7 @@
         <ol class="history-list">
           <li class="history-item">
             <span class="history-tag">RC 2</span>
-            <div><strong>Signed candidate with updater code · 13 December 2026</strong><p>YouTube 20.40.45 · ReVanced Patches 6.1.0 · 65 applied patches · Android API 28 minimum · four packaged ABIs.</p><p class="history-status">Private local candidate; APK integrity, signature, updater bytecode and manifest checks passed. The embedded updater targets the public source repository and is not operational. The private-delivery retarget is unbuilt; device testing remains pending.</p></div>
+            <div><strong>Signed candidate with updater code · 13 December 2026</strong><p>YouTube 20.40.45 · ReVanced Patches 6.1.0 · 65 applied patches · Android API 28 minimum · four packaged ABIs.</p><p class="history-status">Local candidate; APK integrity, signature, updater bytecode and manifest checks passed. The embedded updater targets public source releases and is not operational. Updated private-delivery source is under review and device testing remains pending.</p></div>
             <span class="state-pill">NOT RELEASED</span>
           </li>
           <li class="history-item">
@@ -214,7 +214,7 @@
             <li>ReForge does not request or store Google passwords.</li>
             <li>GmsCore is an official, separate compatibility component.</li>
             <li>No analytics or third-party web fonts are loaded by this site.</li>
-            <li>RC 2 embeds updater code that targets public source releases, so it cannot access private APK assets. The corrected private-delivery retarget remains local source only and unbuilt; device behavior remains untested.</li>
+            <li>RC 2 embeds updater code that targets public source releases, so it cannot access private APK assets. Updated private-delivery source is under review and has not been built; device behavior remains untested.</li>
           </ul>
           <a class="text-link" href="https://gitlab.com/revanced/revanced-patches" target="_blank" rel="noopener noreferrer">ReVanced Patches upstream <span aria-hidden="true">↗</span></a>
           <a class="text-link" href="https://github.com/ReVanced/GmsCore" target="_blank" rel="noopener noreferrer">Official ReVanced GmsCore <span aria-hidden="true">↗</span></a>
@@ -238,3 +238,4 @@
   </footer>
 </body>
 </html>
+

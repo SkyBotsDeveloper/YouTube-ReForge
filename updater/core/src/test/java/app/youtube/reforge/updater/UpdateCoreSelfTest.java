@@ -128,9 +128,9 @@ public final class UpdateCoreSelfTest {
     }
 
     private static void testGitHubDeviceFlow() throws Exception {
-        String clientId = "Iv1.public-client-id";
-        // Synthetic value: the private delivery repository has not been created yet.
-        long repositoryId = 987654321L;
+        String clientId = "Iv23TestClient123456";
+        // Verified private delivery repository ID; this self-test performs no network request.
+        long repositoryId = 1494841928L;
         Queue<GitHubDeviceFlowClient.Response> responses = new ArrayDeque<>();
         responses.add(json(200, "{\"device_code\":\"" + "d".repeat(40)
                 + "\",\"user_code\":\"WDJB-MJHT\",\"verification_uri\":\"https://github.com/login/device\",\"expires_in\":900,\"interval\":5}"));
@@ -269,3 +269,4 @@ public final class UpdateCoreSelfTest {
         return result.toString();
     }
 }
+
