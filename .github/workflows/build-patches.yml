@@ -2,6 +2,28 @@ name: Build official ReVanced patch bundle
 
 on:
   workflow_dispatch:
+    inputs:
+      ryd_diagnostic_candidate:
+        description: Build an isolated privacy-limited RYD diagnostic bundle candidate
+        required: false
+        default: false
+        type: boolean
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/build-patches.yml'
+      - 'UPSTREAM_PINS.json'
+      - 'patches/**'
+      - 'updater/core/**'
+      - 'updater/android/**'
+      - 'updater/revanced-extension/**'
+      - 'scripts/build-revanced-patches.sh'
+      - 'scripts/apply-reforge-ryd-diagnostics.py'
+      - 'scripts/audit-patches.py'
+      - 'scripts/compare-feature-matrix.py'
+      - 'config/release-profile.json'
+      - 'FEATURE_MATRIX.md'
+      - 'SOURCE_NOTICES.md'
   push:
     branches: [main]
     paths:
@@ -12,6 +34,7 @@ on:
       - 'updater/android/**'
       - 'updater/revanced-extension/**'
       - 'scripts/build-revanced-patches.sh'
+      - 'scripts/apply-reforge-ryd-diagnostics.py'
       - 'scripts/audit-patches.py'
       - 'scripts/compare-feature-matrix.py'
       - 'config/release-profile.json'
@@ -68,6 +91,8 @@ jobs:
     steps:
       - name: Check out ReForge build instructions
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Set up Java 17
         uses: actions/setup-java@77dd5b2ce225ea11469928ac317850245a74ae78 # v6.2.0
@@ -80,6 +105,7 @@ jobs:
         env:
           REFORGE_GITHUB_APP_CLIENT_ID: ${{ vars.REFORGE_GITHUB_APP_CLIENT_ID }}
           REFORGE_PRIVATE_RELEASE_REPOSITORY_ID: ${{ vars.REFORGE_PRIVATE_RELEASE_REPOSITORY_ID }}
+          REFORGE_RYD_DIAGNOSTICS: ${{ (github.event_name == 'pull_request' || inputs.ryd_diagnostic_candidate) && 'true' || 'false' }}
         run: |
           export ANDROID_SDK_ROOT="${ANDROID_SDK_ROOT:-$ANDROID_HOME}"
           export REFORGE_OUTPUT_DIR="$GITHUB_WORKSPACE/.work/output"
@@ -89,6 +115,7 @@ jobs:
           echo 'The build output is not trusted until the signing job completes and the official CLI verifies the PGP signature and Sigstore identity.' >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload unsigned source-build audit artifact
+        if: ${{ github.event_name != 'pull_request' }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: revanced-patches-${{ github.run_id }}-unsigned-audit

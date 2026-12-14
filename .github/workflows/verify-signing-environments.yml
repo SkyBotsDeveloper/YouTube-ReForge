@@ -1,0 +1,39 @@
+name: Trusted signing Environment policy check
+
+# This privileged follow-up is loaded from the default branch after an
+# unprivileged PR validation workflow finishes. It never checks out PR code or
+# downloads PR artifacts. The short-lived token is used for environment reads,
+# PR/commit association, and one scoped commit status only.
+on:
+  workflow_run:
+    workflows: [Validate ReForge release helpers]
+    types: [completed]
+
+permissions: {}
+
+concurrency:
+  group: signing-environment-policy-${{ github.event.workflow_run.head_sha }}
+  cancel-in-progress: false
+
+jobs:
+  audit:
+    if: ${{ github.event.workflow_run.event == 'pull_request' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: read
+      statuses: write
+    steps:
+      - name: Check out trusted default-branch audit code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+
+      - name: Audit current protections and report the required status
+        shell: bash
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: python3 -B scripts/report-signing-environment-status.py

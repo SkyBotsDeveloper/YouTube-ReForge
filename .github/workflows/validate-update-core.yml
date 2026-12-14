@@ -8,6 +8,7 @@ on:
       - 'updater/**'
       - 'scripts/**'
       - '.github/workflows/validate-update-core.yml'
+      - '.github/workflows/verify-signing-environments.yml'
       - '.github/workflows/patch-and-sign-youtube.yml'
       - 'website/**'
       - 'config/release-profile.json'
@@ -43,10 +44,13 @@ on:
       - 'website/**'
       - 'scripts/diagnose-device-log.py'
       - 'scripts/diagnose-ryd-log.py'
+      - 'scripts/apply-reforge-ryd-diagnostics.py'
+      - 'scripts/collect-ryd-diagnostics.py'
       - 'UPSTREAM_PINS.json'
       - '.github/workflows/patch-and-sign-youtube.yml'
       - '.github/workflows/sign-existing-patches.yml'
       - '.github/workflows/validate-update-core.yml'
+      - '.github/workflows/verify-signing-environments.yml'
 
 permissions:
   contents: read
@@ -77,7 +81,7 @@ jobs:
           bash -n scripts/sign-youtube-apk.sh
           bash -n scripts/build-revanced-patches.sh
           bash -n scripts/check-upstream-drift.sh
-          python3 -m py_compile branding/generate_icon.py scripts/create-release-metadata.py scripts/inspect-source-apk.py scripts/audit-patches.py scripts/compare-feature-matrix.py scripts/audit-signing-workflows.py scripts/audit-public-signing-environment-policy.py scripts/diagnose-ryd-log.py
+          python3 -m py_compile branding/generate_icon.py scripts/create-release-metadata.py scripts/inspect-source-apk.py scripts/audit-patches.py scripts/compare-feature-matrix.py scripts/audit-signing-workflows.py scripts/audit-public-signing-environment-policy.py scripts/report-signing-environment-status.py scripts/diagnose-ryd-log.py scripts/apply-reforge-ryd-diagnostics.py scripts/collect-ryd-diagnostics.py
           python3 scripts/compare-feature-matrix.py --self-test
           python3 -B scripts/audit-signing-workflows.py
           python3 - <<'PY'
@@ -86,8 +90,11 @@ jobs:
           print('Public source repository has no APK build or signing workflow.')
           PY
           python3 -B scripts/audit-public-signing-environment-policy.py --self-test
+          python3 -B scripts/report-signing-environment-status.py --self-test
           python3 -B scripts/diagnose-device-log.py --self-test
           python3 -B scripts/diagnose-ryd-log.py --self-test
+          python3 -B scripts/apply-reforge-ryd-diagnostics.py --self-test
+          python3 -B scripts/collect-ryd-diagnostics.py --self-test
           python3 -B scripts/updater_build_config.py --self-test
           python3 - <<'PY'
           from pathlib import Path

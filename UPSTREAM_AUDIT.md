@@ -1,6 +1,6 @@
 # Upstream source, provenance, and alternatives
 
-**Checked:** 2026-12-14. Build inputs are pinned in [UPSTREAM_PINS.json](UPSTREAM_PINS.json).
+**Checked:** 2026-12-15. Build inputs are pinned in [UPSTREAM_PINS.json](UPSTREAM_PINS.json).
 
 ## Official ReVanced source
 
