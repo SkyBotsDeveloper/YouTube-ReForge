@@ -162,9 +162,12 @@ def validate(root: Path = ROOT) -> list[str]:
     if item.get("status") != "local-partial-device-test-candidate":
         errors.append("The current release must remain marked as a partially device-tested local candidate.")
     if (item.get("realDeviceTested") is not True or item.get("deviceSmokeStatus") != "partial"
-            or item.get("deviceSmokePassed") != ["installation", "launch", "video playback", "music playback", "seeking", "Shorts playback", "background audio"]
-            or item.get("adFreePlaybackObservation") != {"observedOnTestedDevice": True, "adsObservedDuringTestedSessions": False, "scope": "one device and tested playback sessions", "universalGuarantee": False}
-            or item.get("deviceChecksUnverified") != ["Google login", "SponsorBlock", "Return YouTube Dislike", "settings persistence", "updater"]
+            or item.get("deviceSmokePassed") != ["installation", "launch", "video playback", "music playback", "seeking", "Shorts playback", "background audio", "SponsorBlock promotion skipping", "video quality selection", "playback speed selection", "fullscreen playback", "Google account sign-in", "authenticated playback"]
+            or item.get("adFreePlaybackObservation") != {"observedOnTestedDevice": True, "adsObservedDuringTestedSessions": False, "scope": "one Samsung Galaxy A55 and tested playback sessions", "universalGuarantee": False}
+            or item.get("deviceChecksUnverified") != ["settings persistence", "long-duration stability", "updater"]
+            or item.get("devicePlaybackConfiguration") != {"googleSignedIn": True, "spoofVideoStreams": False, "spoofAppVersion": False}
+            or not isinstance(item.get("deviceIssues"), list)
+            or not any(issue.get("feature") == "Return YouTube Dislike" and issue.get("rootCause", "").startswith("unresolved") for issue in item.get("deviceIssues", []))
             or item.get("updaterIntegrated") is not True
             or item.get("updaterOperational") is not False
             or item.get("updaterEmbeddedEndpoint") != "private-delivery-repository"
@@ -181,6 +184,8 @@ def validate(root: Path = ROOT) -> list[str]:
             or history[0].get("downloadAvailable") is not False
             or history[0].get("realDeviceTested") is not True
             or history[0].get("deviceSmokeStatus") != "partial"
+            or history[0].get("deviceSmokePassed") != item.get("deviceSmokePassed")
+            or history[0].get("deviceIssues") != item.get("deviceIssues")
             or history[0].get("updaterIntegrated") is not True
             or history[0].get("updaterOperational") is not False
             or history[0].get("updaterClientConfigured") is not True

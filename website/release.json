@@ -8,7 +8,12 @@
     "versionCode": 2000000029,
     "packageName": "app.youtube.reforge",
     "minimumAndroidApi": 28,
-    "abis": ["arm64-v8a", "armeabi-v7a", "x86", "x86_64"],
+    "abis": [
+      "arm64-v8a",
+      "armeabi-v7a",
+      "x86",
+      "x86_64"
+    ],
     "patchVersion": "6.1.0",
     "appliedPatchCount": 65,
     "apkBytes": 181448496,
@@ -21,14 +26,32 @@
     "publicDistributionAuthorized": false,
     "realDeviceTested": true,
     "deviceSmokeStatus": "partial",
-    "deviceSmokePassed": ["installation", "launch", "video playback", "music playback", "seeking", "Shorts playback", "background audio"],
+    "deviceSmokePassed": [
+      "installation",
+      "launch",
+      "video playback",
+      "music playback",
+      "seeking",
+      "Shorts playback",
+      "background audio",
+      "SponsorBlock promotion skipping",
+      "video quality selection",
+      "playback speed selection",
+      "fullscreen playback",
+      "Google account sign-in",
+      "authenticated playback"
+    ],
     "adFreePlaybackObservation": {
       "observedOnTestedDevice": true,
       "adsObservedDuringTestedSessions": false,
-      "scope": "one device and tested playback sessions",
+      "scope": "one Samsung Galaxy A55 and tested playback sessions",
       "universalGuarantee": false
     },
-    "deviceChecksUnverified": ["Google login", "SponsorBlock", "Return YouTube Dislike", "settings persistence", "updater"],
+    "deviceChecksUnverified": [
+      "settings persistence",
+      "long-duration stability",
+      "updater"
+    ],
     "updaterIntegrated": true,
     "updaterOperational": false,
     "updaterClientConfigured": true,
@@ -52,7 +75,46 @@
         "updaterOperational": false,
         "updaterClientConfigured": true,
         "updaterPrivateDeliveryRetargetBuilt": true,
-        "updaterDeviceTested": false
+        "updaterDeviceTested": false,
+        "deviceSmokePassed": [
+          "installation",
+          "launch",
+          "video playback",
+          "music playback",
+          "seeking",
+          "Shorts playback",
+          "background audio",
+          "SponsorBlock promotion skipping",
+          "video quality selection",
+          "playback speed selection",
+          "fullscreen playback",
+          "Google account sign-in",
+          "authenticated playback"
+        ],
+        "deviceChecksUnverified": [
+          "settings persistence",
+          "long-duration stability",
+          "updater"
+        ],
+        "deviceIssues": [
+          {
+            "feature": "Return YouTube Dislike",
+            "observed": "The dislike count was absent on one tested video while the action buttons and native like count were visible.",
+            "apiEvidence": "Owner-side API request returned HTTP 200 with matching video ID, deleted=false, and a positive dislike count.",
+            "priorSettingAssociation": "Counts had appeared when app-version spoofing targeted 20.05.46; this setting is off in the current working configuration. This is an observation, not a confirmed fix.",
+            "rootCause": "unresolved; available evidence cannot distinguish device-side fetch or video-ID hook failure from current YouTube component matching or rendering."
+          },
+          {
+            "feature": "Authenticated playback",
+            "observed": "Playback buffered indefinitely with Spoof video streams enabled; disabling it and restarting restored playback.",
+            "rootCause": "unresolved; changing app-version spoofing or Android VR/Reel client did not resolve the observed case."
+          }
+        ],
+        "devicePlaybackConfiguration": {
+          "googleSignedIn": true,
+          "spoofVideoStreams": false,
+          "spoofAppVersion": false
+        }
       },
       {
         "tag": "RC 2",
@@ -79,6 +141,25 @@
         "downloadAvailable": false,
         "realDeviceTested": false,
         "updaterIntegrated": false
+      }
+    ],
+    "devicePlaybackConfiguration": {
+      "googleSignedIn": true,
+      "spoofVideoStreams": false,
+      "spoofAppVersion": false
+    },
+    "deviceIssues": [
+      {
+        "feature": "Return YouTube Dislike",
+        "observed": "The dislike count was absent on one tested video while the action buttons and native like count were visible.",
+        "apiEvidence": "Owner-side API request returned HTTP 200 with matching video ID, deleted=false, and a positive dislike count.",
+        "priorSettingAssociation": "Counts had appeared when app-version spoofing targeted 20.05.46; this setting is off in the current working configuration. This is an observation, not a confirmed fix.",
+        "rootCause": "unresolved; available evidence cannot distinguish device-side fetch or video-ID hook failure from current YouTube component matching or rendering."
+      },
+      {
+        "feature": "Authenticated playback",
+        "observed": "Playback buffered indefinitely with Spoof video streams enabled; disabling it and restarting restored playback.",
+        "rootCause": "unresolved; changing app-version spoofing or Android VR/Reel client did not resolve the observed case."
       }
     ]
   },
