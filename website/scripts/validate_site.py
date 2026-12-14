@@ -163,7 +163,8 @@ def validate(root: Path = ROOT) -> list[str]:
         errors.append("The current release must remain marked as a partially device-tested local candidate.")
     if (item.get("realDeviceTested") is not True or item.get("deviceSmokeStatus") != "partial"
             or item.get("deviceSmokePassed") != ["installation", "launch", "video playback", "music playback", "seeking", "Shorts playback", "background audio"]
-            or item.get("deviceChecksUnverified") != ["Google login", "SponsorBlock", "Return YouTube Dislike", "updater"]
+            or item.get("adFreePlaybackObservation") != {"observedOnTestedDevice": True, "adsObservedDuringTestedSessions": False, "scope": "one device and tested playback sessions", "universalGuarantee": False}
+            or item.get("deviceChecksUnverified") != ["Google login", "SponsorBlock", "Return YouTube Dislike", "settings persistence", "updater"]
             or item.get("updaterIntegrated") is not True
             or item.get("updaterOperational") is not False
             or item.get("updaterEmbeddedEndpoint") != "private-delivery-repository"

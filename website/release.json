@@ -22,7 +22,13 @@
     "realDeviceTested": true,
     "deviceSmokeStatus": "partial",
     "deviceSmokePassed": ["installation", "launch", "video playback", "music playback", "seeking", "Shorts playback", "background audio"],
-    "deviceChecksUnverified": ["Google login", "SponsorBlock", "Return YouTube Dislike", "updater"],
+    "adFreePlaybackObservation": {
+      "observedOnTestedDevice": true,
+      "adsObservedDuringTestedSessions": false,
+      "scope": "one device and tested playback sessions",
+      "universalGuarantee": false
+    },
+    "deviceChecksUnverified": ["Google login", "SponsorBlock", "Return YouTube Dislike", "settings persistence", "updater"],
     "updaterIntegrated": true,
     "updaterOperational": false,
     "updaterClientConfigured": true,

@@ -13,6 +13,7 @@ RC3 is a signed local candidate. It installed and passed a partial smoke test on
 - [x] Install and launch. ADB found the expected package and version, and no crash or ANR was recorded.
 - [x] Play normal video and music, seek, and play Shorts (owner observed).
 - [x] Lock the screen during playback and confirm background audio (owner observed).
+- [x] No advertisements appeared in the tested playback sessions on this one phone (owner observed; not a universal guarantee).
 - [ ] Check ReVanced Settings and harmless preference persistence, video quality/speed/rotation, and opening a Short in the regular player.
 - [ ] Check SponsorBlock on a video with a known segment and Return YouTube Dislike where rating data is available.
 - [ ] If account access is needed, use only installed official ReVanced GmsCore; Google login has not been tested. Never record account details.
