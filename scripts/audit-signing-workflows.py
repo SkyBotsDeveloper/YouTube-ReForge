@@ -20,12 +20,6 @@ EXPECTED = {
             {"REFORGE_RVP_PGP_PRIVATE_KEY", "REFORGE_RVP_PGP_PASSPHRASE"},
         ),
     },
-    ".github/workflows/patch-and-sign-youtube.yml": {
-        "sign_release": (
-            "reforge-release-signing",
-            {"REFORGE_ANDROID_KEYSTORE_BASE64", "REFORGE_ANDROID_KEYSTORE_PASSWORD"},
-        ),
-    },
 }
 SIGNING_SECRETS = {
     "REFORGE_RVP_PGP_PRIVATE_KEY",
@@ -102,7 +96,7 @@ def main() -> int:
 
     if errors:
         raise SystemExit("\n".join(errors))
-    print("Signing secrets are confined to the expected reviewer-gated Environments.")
+    print("Patch-bundle signing references are confined to protected Environments; public workflows do not reference APK signing secrets.")
     return 0
 
 
