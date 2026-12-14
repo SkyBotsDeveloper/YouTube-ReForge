@@ -184,6 +184,10 @@ jobs:
         shell: pwsh
         run: ./scripts/test-restore-backup-verify-only.ps1
 
+      - name: Test signing Environment audit argument binding
+        shell: pwsh
+        run: ./scripts/test-signing-environment-audit-binding.ps1
+
       - name: Compile and run updater core security checks
         shell: bash
         run: |
