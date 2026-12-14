@@ -82,10 +82,8 @@ if ($LASTEXITCODE -ne 0 -or $repositoryInfo.full_name -ne $Repository -or
 }
 
 $environmentAudit = Join-Path $PSScriptRoot 'verify-signing-environments.ps1'
-$auditArguments = @('-Repository', $Repository)
-if ($ConfirmBranchOnlyInUi) { $auditArguments += '-ConfirmBranchOnlyInUi' }
-& $environmentAudit @auditArguments | Out-Null
-if ($LASTEXITCODE -ne 0) { throw 'Signing environment audit failed; no secrets were changed.' }
+. (Join-Path $PSScriptRoot 'signing-environment-audit-helper.ps1')
+Invoke-SigningEnvironmentAudit -Repository $Repository -EnvironmentAuditPath $environmentAudit -ConfirmBranchOnlyInUi:$ConfirmBranchOnlyInUi
 
 $environmentName = 'reforge-patch-signing'
 $environmentText = & $gh.Source api "repos/$Repository/environments/$environmentName" 2>$null
