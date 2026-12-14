@@ -39,7 +39,7 @@
           <a class="button button-primary" href="#release">See the verified build</a>
           <a class="button button-quiet" href="#features">Explore features <span aria-hidden="true">↓</span></a>
         </div>
-        <p class="candidate-note"><span class="pill">Build candidate</span> RC 3 passed a partial smoke test on one phone. Google login, SponsorBlock, Return YouTube Dislike, and updater operation remain unverified.</p>
+        <p class="candidate-note"><span class="pill">Build candidate</span> RC 3 passed a partial smoke test on one phone, including Google sign-in and SponsorBlock skipping. Return YouTube Dislike has an unresolved count-display issue; settings persistence and updater operation remain unverified.</p>
       </div>
       <aside class="hero-card" aria-label="Current build summary">
         <div class="card-topline"><span class="spark" aria-hidden="true">✳</span><span>Current build</span><span class="card-tag">LOCAL</span></div>
@@ -113,8 +113,8 @@
           <div><dt>Minimum OS</dt><dd>Android 9 · API 28</dd></div>
           <div><dt>Verified app base</dt><dd>YouTube 20.40.45</dd></div>
           <div><dt>Included ABIs</dt><dd>ARM64, ARMv7, x86, x86-64</dd></div>
-          <div><dt>Account compatibility</dt><dd>Official GmsCore patch included; install official GmsCore if required; login untested</dd></div>
-          <div><dt>Device coverage</dt><dd>Not yet verified on real devices</dd></div>
+          <div><dt>Account compatibility</dt><dd>Google sign-in passed on one device with official GmsCore; wider account compatibility unverified</dd></div>
+          <div><dt>Device coverage</dt><dd>One partial test on a Galaxy A55; broader coverage unverified</dd></div>
         </dl>
       </div>
     </section>
@@ -123,7 +123,7 @@
       <div class="section-heading release-heading">
         <p class="eyebrow">Release candidate · 14 December 2026</p>
         <h2 id="release-title">Built carefully.<br><span>Still in candidate testing.</span></h2>
-        <p>The signed APK passed automated checks and a partial smoke test on one phone: installation, video and music playback, seeking, Shorts, and background audio. Login and several features remain untested. No APK release is available.</p>
+        <p>The signed APK passed automated checks and a partial smoke test on one Galaxy A55: playback, Shorts, background audio, SponsorBlock skipping, quality/speed selection, fullscreen, Google sign-in, and authenticated playback. No ads appeared in those tested sessions on this device. Return YouTube Dislike has an unresolved count-display issue; settings persistence and updater operation remain unverified. No APK release is available.</p>
       </div>
       <div class="release-card">
         <div class="release-meta">
@@ -146,6 +146,7 @@
         </div>
         <p class="owner-access-note">The GitHub App is registered and its client ID is configured in RC 3. Device Flow authorization and private-repository access have not been tested live.</p>
         <p class="owner-access-note">The private delivery channel contains no release assets. Distribution is not authorized, and no APK is hosted on this public site.</p>
+        <p class="owner-access-note">On the tested device, the RYD dislike count was absent although the owner’s separate API check returned valid data for the sample. Whether the app fetch/hook or the current YouTube layout is responsible remains unresolved.</p>
       </div>
     </section>
 
@@ -190,7 +191,7 @@
         <ol class="history-list">
           <li class="history-item">
             <span class="history-tag">RC 3</span>
-            <div><strong>Signed candidate with private-delivery updater · 14 December 2026</strong><p>YouTube 20.40.45 · ReVanced Patches 6.1.0 · 65 applied patches · Android API 28 minimum · four packaged ABIs.</p><p class="history-status">APK integrity and signature checks passed. One phone passed installation, playback, seeking, Shorts, and background audio. Login, SponsorBlock, Return YouTube Dislike, and updater operation remain unverified. No release asset or download is available.</p></div>
+            <div><strong>Signed candidate with private-delivery updater · 14 December 2026</strong><p>YouTube 20.40.45 · ReVanced Patches 6.1.0 · 65 applied patches · Android API 28 minimum · four packaged ABIs.</p><p class="history-status">APK integrity and signature checks passed. One Galaxy A55 passed installation, playback, seeking, Shorts, background audio, SponsorBlock skipping, quality/speed selection, fullscreen, Google sign-in, and authenticated playback. No ads appeared in those tested sessions; this is not a universal guarantee. Return YouTube Dislike has an unresolved count-display issue. Settings persistence and updater operation remain unverified. No release asset or download is available.</p></div>
             <span class="state-pill">NOT RELEASED</span>
           </li>
           <li class="history-item">
