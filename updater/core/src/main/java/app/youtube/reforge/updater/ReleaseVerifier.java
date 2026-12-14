@@ -68,7 +68,9 @@ public final class ReleaseVerifier {
             throw new SecurityException("Update APK signing certificate mismatch.");
         }
         if (metadata.getVersionCode() <= policy.installedVersionCode) throw new SecurityException("Update is a downgrade or replay.");
-        if (policy.deviceSdk < 28 || metadata.getMinSdk() > policy.deviceSdk) throw new SecurityException("Update is not compatible with the Android 9+ target policy or this device API level.");
+        if (metadata.getMinSdk() < 28 || policy.deviceSdk < 28 || metadata.getMinSdk() > policy.deviceSdk) {
+            throw new SecurityException("Update is not compatible with the Android 9+ target policy or this device API level.");
+        }
         boolean abiMatch = false;
         for (String abi : metadata.getAbis()) if (policy.deviceAbis.contains(abi)) abiMatch = true;
         if (!abiMatch) throw new SecurityException("Update does not contain a native architecture supported by this device.");
@@ -89,4 +91,3 @@ public final class ReleaseVerifier {
                 right.toLowerCase(Locale.ROOT).getBytes(java.nio.charset.StandardCharsets.US_ASCII));
     }
 }
-

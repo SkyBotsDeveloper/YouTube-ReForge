@@ -185,6 +185,7 @@ jobs:
     name: Sign and attest without executing the patch bundle
     needs: inspect_source
     runs-on: ubuntu-24.04
+    environment: reforge-patch-signing
     timeout-minutes: 15
     permissions:
       actions: read
@@ -456,4 +457,3 @@ jobs:
           path: .work/verified/
           if-no-files-found: error
           retention-days: 90
-

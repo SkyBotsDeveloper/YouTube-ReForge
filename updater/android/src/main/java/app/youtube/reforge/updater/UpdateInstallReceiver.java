@@ -20,4 +20,3 @@ public final class UpdateInstallReceiver extends BroadcastReceiver {
         context.startActivity(confirmation);
     }
 }
-

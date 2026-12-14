@@ -1,38 +1,30 @@
 # YouTube ReForge public website
 
-This repository contains only the public project website. It must never contain the original YouTube APK, the modified APK, signing keys, credentials, private reports, or recovery material. The Pages workflow validates the site and stages only `index.html`, `release.json`, and `assets/` for deployment.
+This repository contains only the public project website. It must never contain the original YouTube APK, a modified APK, signing keys, credentials, private reports, or recovery material. The Pages workflow validates the site and deploys only its allowlisted HTML, JSON, CSS, and image assets.
 
-## GitHub Pages deployment
+## GitHub Pages
 
-GitHub Pages is enabled with `build_type=workflow` and HTTPS enforcement. The live site is [https://skybotsdeveloper.github.io/YouTube-ReForge-Website/](https://skybotsdeveloper.github.io/YouTube-ReForge-Website/). On pushes to `main` and manual dispatch, `.github/workflows/pages.yml` validates the site, packages only the allowlisted public files, and deploys with GitHub Pages actions pinned to immutable commits.
+The site is deployed with GitHub Actions and HTTPS. Live URL: [https://skybotsdeveloper.github.io/YouTube-ReForge-Website/](https://skybotsdeveloper.github.io/YouTube-ReForge-Website/). The source is in the public `SkyBotsDeveloper/YouTube-ReForge-Website` repository.
 
-The deployed site is public. It contains the candidate's checksum and signing-certificate fingerprint but no APK download. The linked Releases page belongs to the separate private `SkyBotsDeveloper/YouTube-ReForge` repository; only authenticated users with access to that repository can view its private release assets.
+## Release and download status
 
-## Release and owner-authenticated downloads
+The source repository `SkyBotsDeveloper/YouTube-ReForge` is public. RC 2 is a signed local candidate that has not been installed or tested on a physical device. It is not approved for distribution and has no download link. Its SHA-256 and certificate fingerprint are reference values, not release authorization.
 
-RC 2 is the latest signed local candidate. It has not been published as a private Release, and its metadata explicitly says `downloadAvailable: false`. The public website link only opens GitHub's private Releases page. GitHub performs sign-in and repository authorization in its own browser flow; the site never handles GitHub credentials or stores tokens.
+The updater uses a separate owner-controlled private delivery channel. It currently has no release or APK asset. `release.json` records this state without publishing a private repository address or release URL.
 
-After physical-device testing, owner approval, and confirmation of the permitted distribution scope, create a draft private release in the private project repository and upload the single final APK there. Example command, to use only after those gates are met:
+The owner reports that the GitHub App has been registered and installed. Authentication and private-repository reads still require live verification. Do not upload a proprietary APK unless the owner explicitly authorizes that specific transfer. Never place APKs on Pages or public Releases.
 
-```powershell
-$apkPath = Read-Host "Path to the owner-tested APK"
-gh release create v<approved-version> $apkPath `
-  --repo SkyBotsDeveloper/YouTube-ReForge --draft `
-  --title "YouTube ReForge <approved-version>" `
-  --notes-file .\release-notes.md
-```
-
-Attach the verified provenance/checksum sidecars as appropriate. Do not copy the APK to this public repository, Pages output, public Releases, or an anonymous storage URL. Publish the draft only after the owner confirms the exact release record. Because this static website is public, GitHub Pages cannot make an individual page or APK link private; the actual asset must stay in the private project Release.
+The updater source verifies signed metadata, package/version/certificate/API/ABI policy, APK length and digest, then delegates installation to Android. RC 2 still embeds the prior public-source endpoint and cannot use private APK delivery. Updated source is under review and has not been built into an APK; runtime behavior is unverified.
 
 ## Candidate reference
 
 - YouTube base: `20.40.45`; ReVanced Patches: `6.1.0`.
-- Applied patches: `65`; intentionally excluded security-sensitive patches remain disabled per the private feature matrix.
-- Package: `app.youtube.reforge`; declared minimum: Android 9 / API 28; runtime support is not yet verified on devices.
+- Applied patches: 65, including the ReForge updater extension.
+- Package: `app.youtube.reforge`; declared minimum: Android 9 / API 28.
 - ABIs: `arm64-v8a`, `armeabi-v7a`, `x86`, and `x86_64`.
 - APK SHA-256: `6bca287c6d862c103b786bde50726fe707b4ada715ac380ea4b104bd32da1678`.
 - Signing-certificate SHA-256: `812667ABD96451D0D4C635706F290F08163242E298C34AF8BD30F1E7B0152780`.
-- Google account compatibility uses the official ReVanced GmsCore where required; login is untested.
-- RC 2 embeds the ReForge updater, but the GitHub App public client ID is not configured and the flow has not been tested on a device.
+- Official ReVanced GmsCore may be required where Google Play Services is unavailable; login is untested.
 
-See `release.json` for machine-readable metadata. It describes RC 2 as a private local candidate and does not authorize distribution. RC 1 remains preserved in the release history.
+`release.json` is machine-readable public metadata. It explicitly denies public distribution, reports that private delivery is configured but has no assets, and contains no APK URL.
+

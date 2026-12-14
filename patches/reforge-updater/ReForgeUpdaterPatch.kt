@@ -19,14 +19,19 @@ private val reforgeUpdaterManifestPatch = resourcePatch {
             val application = document.getElementsByTagName("application").item(0) as? Element
                 ?: error("AndroidManifest.xml has no application element.")
 
-            val permissionName = "android.permission.REQUEST_INSTALL_PACKAGES"
+            val permissionNames = setOf(
+                "android.permission.ACCESS_NETWORK_STATE",
+                "android.permission.REQUEST_INSTALL_PACKAGES",
+            )
             val existingPermissions = document.getElementsByTagName("uses-permission").asSequence()
                 .mapNotNull { (it as? Element)?.getAttribute("android:name") }
                 .toSet()
-            if (permissionName !in existingPermissions) {
-                val permission = document.createElement("uses-permission")
-                permission.setAttribute("android:name", permissionName)
-                manifest.insertBefore(permission, application)
+            permissionNames.forEach { permissionName ->
+                if (permissionName !in existingPermissions) {
+                    val permission = document.createElement("uses-permission")
+                    permission.setAttribute("android:name", permissionName)
+                    manifest.insertBefore(permission, application)
+                }
             }
 
             val receiverName = "app.youtube.reforge.updater.UpdateInstallReceiver"
@@ -68,4 +73,3 @@ val reforgeUpdaterPatch = bytecodePatch(
         )
     }
 }
-

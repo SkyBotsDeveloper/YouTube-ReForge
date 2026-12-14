@@ -195,4 +195,3 @@ if [[ -f "$STAGE.patch.log" ]]; then install -m 0644 "$STAGE.patch.log" "$OUTPUT
 echo "Created signed YouTube ReForge APK: $OUTPUT"
 echo "SHA-256: $OUTPUT_SHA256"
 echo "Signing certificate SHA-256: $ACTUAL_CERT"
-

@@ -71,6 +71,10 @@ public final class UpdateCoreSelfTest {
             byte[] lowerManifestMinSdk = metadata(2, "arm64-v8a,armeabi-v7a", "https://updates.example.test/releases/2.apk", NOW.minusSeconds(5));
             ReleaseVerifier.verify(lowerManifestMinSdk, sign(keyPair, lowerManifestMinSdk), keyPair.getPublic(), policy(1, policyAbis(), policyHosts(), 27), NOW);
         });
+        reject("release claims a false pre-Android 9 minimum", () -> {
+            byte[] oldMinSdk = replace(payload, "minSdk=28", "minSdk=27");
+            ReleaseVerifier.verify(oldMinSdk, sign(keyPair, oldMinSdk), keyPair.getPublic(), policy, NOW);
+        });
         reject("duplicate/noncanonical fields", () -> ReleaseMetadata.parse(replace(payload, "channel=stable\n", "channel=stable\nchannel=stable\n")));
         require(SignedMetadataClient.bearerHeader(null) == null, "public endpoint unexpectedly received authorization");
         require("Bearer abc.DEF_123-~+/=".equals(SignedMetadataClient.bearerHeader("abc.DEF_123-~+/=")),
@@ -80,7 +84,7 @@ public final class UpdateCoreSelfTest {
         reject("oversized bearer token", () -> SignedMetadataClient.bearerHeader("x".repeat(4091)));
 
         java.net.URI privateAsset = java.net.URI.create(
-                "https://api.github.com/repos/SkyBotsDeveloper/YouTube-ReForge/releases/assets/12345");
+                "https://api.github.com/repos/SkyBotsDeveloper/YouTube-ReForge-Private-Releases/releases/assets/12345");
         require(GitHubPrivateReleasePolicy.isPrivateReleaseAssetEndpoint(privateAsset),
                 "pinned private GitHub Release asset endpoint was rejected");
         java.net.URI assetCdn = GitHubPrivateReleasePolicy.validateAssetRedirect(privateAsset,
@@ -101,10 +105,10 @@ public final class UpdateCoreSelfTest {
         reject("release CDN fragment", () -> GitHubPrivateReleasePolicy.validateAssetRedirect(privateAsset,
                 "https://release-assets.githubusercontent.com/a?sig=x#fragment"));
         reject("GitHub asset endpoint query", () -> GitHubPrivateReleasePolicy.validateAssetRedirect(
-                java.net.URI.create("https://api.github.com/repos/SkyBotsDeveloper/YouTube-ReForge/releases/assets/123?download=1"),
+                java.net.URI.create("https://api.github.com/repos/SkyBotsDeveloper/YouTube-ReForge-Private-Releases/releases/assets/123?download=1"),
                 "https://release-assets.githubusercontent.com/a?sig=x"));
         reject("GitHub asset endpoint id overflow", () -> GitHubPrivateReleasePolicy.validateAssetRedirect(
-                java.net.URI.create("https://api.github.com/repos/SkyBotsDeveloper/YouTube-ReForge/releases/assets/9223372036854775808"),
+                java.net.URI.create("https://api.github.com/repos/SkyBotsDeveloper/YouTube-ReForge-Private-Releases/releases/assets/9223372036854775808"),
                 "https://release-assets.githubusercontent.com/a?sig=x"));
 
         testGitHubDeviceFlow();
@@ -124,8 +128,9 @@ public final class UpdateCoreSelfTest {
     }
 
     private static void testGitHubDeviceFlow() throws Exception {
-        String clientId = "Iv1.public-client-id";
-        long repositoryId = 1492548672L;
+        String clientId = "Iv23TestClient123456";
+        // Verified private delivery repository ID; this self-test performs no network request.
+        long repositoryId = 1494841928L;
         Queue<GitHubDeviceFlowClient.Response> responses = new ArrayDeque<>();
         responses.add(json(200, "{\"device_code\":\"" + "d".repeat(40)
                 + "\",\"user_code\":\"WDJB-MJHT\",\"verification_uri\":\"https://github.com/login/device\",\"expires_in\":900,\"interval\":5}"));
@@ -176,11 +181,15 @@ public final class UpdateCoreSelfTest {
 
         GitHubDeviceFlowClient.Authorization authorization = authorized.getAuthorization();
         HttpsAuthorizationProvider provider = authorization.provider(Clock.fixed(NOW.plusSeconds(20), ZoneOffset.UTC));
-        URI privateAsset = URI.create("https://api.github.com/repos/SkyBotsDeveloper/YouTube-ReForge/releases/assets/12345");
+        URI privateAsset = URI.create("https://api.github.com/repos/SkyBotsDeveloper/YouTube-ReForge-Private-Releases/releases/assets/12345");
         require(token.equals(provider.bearerToken(privateAsset)), "short-lived token was not restricted to the private asset endpoint");
-        URI latestRelease = URI.create("https://api.github.com/repos/SkyBotsDeveloper/YouTube-ReForge/releases/latest");
+        URI latestRelease = URI.create("https://api.github.com/repos/SkyBotsDeveloper/YouTube-ReForge-Private-Releases/releases/latest");
         require(token.equals(provider.bearerToken(latestRelease)), "short-lived token was not available for the pinned latest-release lookup");
-        require(provider.bearerToken(URI.create("https://api.github.com/repos/SkyBotsDeveloper/YouTube-ReForge/releases/tags/v1")) == null
+        URI publicSourceAsset = URI.create("https://api.github.com/repos/SkyBotsDeveloper/YouTube-ReForge/releases/assets/12345");
+        require(GitHubPrivateReleasePolicy.isPublicSourceRepositoryEndpoint(publicSourceAsset)
+                        && provider.bearerToken(publicSourceAsset) == null,
+                "private release token was sent to the public source repository");
+        require(provider.bearerToken(URI.create("https://api.github.com/repos/SkyBotsDeveloper/YouTube-ReForge-Private-Releases/releases/tags/v1")) == null
                         && provider.bearerToken(URI.create("https://api.github.com/repos/SkyBotsDeveloper/YouTube-ReForge/contents/README.md")) == null
                         && provider.bearerToken(URI.create("https://release-assets.githubusercontent.com/a?sig=x")) == null,
                 "private GitHub token escaped the release discovery/asset API routes");
@@ -217,7 +226,7 @@ public final class UpdateCoreSelfTest {
                 "packageName=" + packageName + "\n" +
                 "versionName=20.40.45-r2\n" +
                 "versionCode=" + version + "\n" +
-                "minSdk=26\n" +
+                "minSdk=28\n" +
                 "abis=arm64-v8a,armeabi-v7a\n" +
                 "signingCertificateSha256=" + CERT + "\n" +
                 "apkUrl=https://updates.example.test/releases/2.apk\n" +
@@ -260,3 +269,4 @@ public final class UpdateCoreSelfTest {
         return result.toString();
     }
 }
+

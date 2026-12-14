@@ -5,11 +5,12 @@ import java.util.regex.Pattern;
 
 /** Narrow redirect policy for authenticated private GitHub Release assets. */
 public final class GitHubPrivateReleasePolicy {
+    private static final String RELEASE_REPOSITORY = "SkyBotsDeveloper/YouTube-ReForge-Private-Releases";
     private static final Pattern ASSET_PATH = Pattern.compile(
-            "/repos/SkyBotsDeveloper/YouTube-ReForge/releases/assets/[1-9][0-9]{0,18}");
+            "/repos/" + RELEASE_REPOSITORY + "/releases/assets/[1-9][0-9]{0,18}");
     private static final String API_HOST = "api.github.com";
     private static final String ASSET_HOST = "release-assets.githubusercontent.com";
-    private static final String LATEST_RELEASE_PATH = "/repos/SkyBotsDeveloper/YouTube-ReForge/releases/latest";
+    private static final String LATEST_RELEASE_PATH = "/repos/" + RELEASE_REPOSITORY + "/releases/latest";
 
     private GitHubPrivateReleasePolicy() { }
 
@@ -40,6 +41,12 @@ public final class GitHubPrivateReleasePolicy {
     /** Authenticated GitHub routes are limited to reading the latest release and exact asset IDs. */
     public static boolean isAuthenticatedPrivateReleaseEndpoint(URI uri) {
         return isPrivateReleaseDiscoveryEndpoint(uri) || isPrivateReleaseAssetEndpoint(uri);
+    }
+
+    /** Public source repository routes must never receive a private-release bearer token. */
+    public static boolean isPublicSourceRepositoryEndpoint(URI uri) {
+        return uri != null && API_HOST.equalsIgnoreCase(uri.getHost()) && uri.getPath() != null
+                && uri.getPath().startsWith("/repos/SkyBotsDeveloper/YouTube-ReForge/");
     }
 
     /** Validate the only allowed API-to-CDN redirect. The returned URL must be fetched without a token. */

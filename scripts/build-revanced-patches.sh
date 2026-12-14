@@ -131,6 +131,8 @@ import hashlib, json, pathlib, shutil, sys
 import os, re
 
 root, upstream, commit = pathlib.Path(sys.argv[1]), pathlib.Path(sys.argv[2]), sys.argv[3].lower()
+sys.path.insert(0, str(root / "scripts"))
+from updater_build_config import render_updater_config
 files = []
 
 def copy_file(source, destination, relative):
@@ -176,17 +178,15 @@ for base in (root / "updater/core/src/main/java/app/youtube/reforge/updater",
 # A GitHub OAuth App's client ID is public configuration, not a credential.
 # Never accept a client secret or arbitrary source text through this variable.
 client_id = os.environ.get("REFORGE_GITHUB_APP_CLIENT_ID", "").strip()
-if client_id and not re.fullmatch(r"Iv1\.[A-Za-z0-9]{8,128}", client_id):
-    raise SystemExit("REFORGE_GITHUB_APP_CLIENT_ID must be a public GitHub App OAuth client ID, not a token or secret.")
+repository_id = os.environ.get("REFORGE_PRIVATE_RELEASE_REPOSITORY_ID", "").strip() or "1494841928"
 config_path = upstream / "extensions/reforge-updater/src/main/java/app/youtube/reforge/updater/ReForgeUpdaterConfig.java"
 config = config_path.read_text(encoding="utf-8")
-placeholder = 'public static final String GITHUB_APP_CLIENT_ID = "";'
-if config.count(placeholder) != 1:
-    raise SystemExit("Updater client ID placeholder is missing or duplicated in the extension source.")
-config = config.replace(placeholder,
-                        'public static final String GITHUB_APP_CLIENT_ID = "' + client_id + '";', 1)
+try:
+    config = render_updater_config(config, client_id=client_id, repository_id=repository_id)
+except ValueError as exc:
+    raise SystemExit(str(exc)) from exc
 config_path.write_text(config, encoding="utf-8")
-files.append({"path": "generated updater client ID configuration",
+files.append({"path": "generated private-delivery updater configuration",
               "sha256": hashlib.sha256(config_path.read_bytes()).hexdigest()})
 
 snippet = root / "patches/reforge-updater/strings.xml"
@@ -225,6 +225,7 @@ files.sort(key=lambda item: item["path"])
 manifest = {"schema": "youtube-reforge-updater-overlay/v1", "sourceCommit": commit,
             "license": "GPL-3.0-only", "officialReVancedSourceCommit": "015fe10a23ea5b919a3fda6e7da2c176517ae75d",
             "githubAppClientIdConfigured": bool(client_id),
+            "privateReleaseRepositoryIdConfigured": bool(repository_id),
             "files": files}
 manifest_bytes = (json.dumps(manifest, indent=2, sort_keys=True) + "\n").encode()
 (upstream / "YOUTUBE_REFORGE_UPDATER_OVERLAY.json").write_bytes(manifest_bytes)

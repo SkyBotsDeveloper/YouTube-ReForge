@@ -25,7 +25,13 @@ public final class VerifiedReleaseDownloader {
 
     public static Path download(ReleaseVerifier.VerifiedRelease release, Path destination,
                                 HttpsAuthorizationProvider authorizationProvider) throws IOException {
+        return download(release, destination, authorizationProvider, DownloadObserver.NONE);
+    }
+
+    public static Path download(ReleaseVerifier.VerifiedRelease release, Path destination,
+                                HttpsAuthorizationProvider authorizationProvider, DownloadObserver observer) throws IOException {
         if (authorizationProvider == null) throw new IllegalArgumentException("Authorization provider must not be null.");
+        if (observer == null) throw new IllegalArgumentException("Download observer must not be null.");
         ReleaseMetadata metadata = release.getMetadata();
         Path parent = destination.toAbsolutePath().getParent();
         if (parent == null || !Files.isDirectory(parent)) throw new IOException("Update destination directory does not exist.");
@@ -53,16 +59,20 @@ public final class VerifiedReleaseDownloader {
             catch (Exception ex) { throw new IOException("SHA-256 is unavailable.", ex); }
             long written = 0;
             byte[] buffer = new byte[65536];
+            observer.onProgress(0, metadata.getApkSize());
             try (InputStream in = new BufferedInputStream(connection.getInputStream());
                  OutputStream out = Files.newOutputStream(part, StandardOpenOption.WRITE, StandardOpenOption.TRUNCATE_EXISTING)) {
                 int count;
                 while ((count = in.read(buffer)) != -1) {
+                    if (observer.isCancelled()) throw new IOException("Update download was cancelled.");
                     written += count;
                     if (written > metadata.getApkSize()) throw new IOException("Update download exceeded its signed length.");
                     digest.update(buffer, 0, count);
                     out.write(buffer, 0, count);
+                    observer.onProgress(written, metadata.getApkSize());
                 }
             }
+            if (observer.isCancelled()) throw new IOException("Update download was cancelled.");
             if (written != metadata.getApkSize()) throw new IOException("Update download was incomplete.");
             String actualHash = toHex(digest.digest());
             if (!MessageDigest.isEqual(actualHash.getBytes(java.nio.charset.StandardCharsets.US_ASCII),
@@ -77,6 +87,16 @@ public final class VerifiedReleaseDownloader {
             if (connection != null) connection.disconnect();
             if (!committed) Files.deleteIfExists(part);
         }
+    }
+
+    public interface DownloadObserver {
+        DownloadObserver NONE = new DownloadObserver() {
+            @Override public boolean isCancelled() { return false; }
+            @Override public void onProgress(long bytesDownloaded, long totalBytes) { }
+        };
+
+        boolean isCancelled();
+        void onProgress(long bytesDownloaded, long totalBytes);
     }
 
     private static HttpsURLConnection openConnection(URI uri, HttpsAuthorizationProvider authorizationProvider)

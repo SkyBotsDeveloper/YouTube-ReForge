@@ -17,12 +17,12 @@ import java.util.Map;
 /** Reads only the latest stable private ReForge release and its three named assets. */
 public final class GitHubPrivateReleaseLocator {
     public static final URI LATEST_RELEASE = URI.create(
-            "https://api.github.com/repos/SkyBotsDeveloper/YouTube-ReForge/releases/latest");
+            "https://api.github.com/repos/" + ReForgeUpdaterConfig.PRIVATE_RELEASE_REPOSITORY + "/releases/latest");
     public static final String METADATA_NAME = "youtube-reforge-release.txt";
     public static final String SIGNATURE_NAME = "youtube-reforge-release.txt.sig";
     public static final String APK_NAME = "youtube-reforge.apk";
     private static final int MAX_RESPONSE_BYTES = 131072;
-    private static final int MAX_ASSETS = 64;
+    private static final int REQUIRED_ASSETS = 3;
 
     private GitHubPrivateReleaseLocator() { }
 
@@ -39,7 +39,7 @@ public final class GitHubPrivateReleaseLocator {
             connection.setReadTimeout(20000);
             connection.setRequestMethod("GET");
             connection.setRequestProperty("Accept", "application/vnd.github+json");
-            connection.setRequestProperty("X-GitHub-Api-Version", "2022-11-28");
+            connection.setRequestProperty("X-GitHub-Api-Version", "2026-03-10");
             connection.setRequestProperty("Cache-Control", "no-cache, no-store");
             connection.setRequestProperty("Pragma", "no-cache");
             connection.setRequestProperty("User-Agent", "YouTube-ReForge-Updater/1");
@@ -68,14 +68,19 @@ public final class GitHubPrivateReleaseLocator {
                 throw new IOException("GitHub did not return a published stable release.");
             }
             JSONArray assets = release.getJSONArray("assets");
-            if (assets.length() < 3 || assets.length() > MAX_ASSETS) {
-                throw new IOException("GitHub release has an unexpected asset count.");
+            if (assets.length() != REQUIRED_ASSETS) {
+                throw new IOException("Private release must contain exactly the signed metadata, signature, and APK assets.");
             }
             Map<String, URI> selected = new HashMap<>();
             for (int i = 0; i < assets.length(); i++) {
                 JSONObject asset = assets.getJSONObject(i);
                 String name = asset.getString("name");
-                if (!METADATA_NAME.equals(name) && !SIGNATURE_NAME.equals(name) && !APK_NAME.equals(name)) continue;
+                if (!METADATA_NAME.equals(name) && !SIGNATURE_NAME.equals(name) && !APK_NAME.equals(name)) {
+                    throw new IOException("Private release contains an unexpected asset.");
+                }
+                if (!"uploaded".equals(asset.getString("state"))) {
+                    throw new IOException("A private release asset is not fully uploaded.");
+                }
                 long id = positiveLong(asset.get("id"));
                 long size = positiveLong(asset.get("size"));
                 if ((METADATA_NAME.equals(name) && size > 32768)
@@ -83,7 +88,8 @@ public final class GitHubPrivateReleaseLocator {
                         || (APK_NAME.equals(name) && size > 512L * 1024 * 1024)) {
                     throw new IOException("A named release asset exceeds its size limit.");
                 }
-                URI expected = URI.create("https://api.github.com/repos/SkyBotsDeveloper/YouTube-ReForge/releases/assets/" + id);
+                URI expected = URI.create("https://api.github.com/repos/" + ReForgeUpdaterConfig.PRIVATE_RELEASE_REPOSITORY
+                        + "/releases/assets/" + id);
                 if (!expected.toASCIIString().equals(asset.getString("url"))
                         || selected.putIfAbsent(name, expected) != null) {
                     throw new IOException("GitHub returned a duplicate or unexpected private asset record.");

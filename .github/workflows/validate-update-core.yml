@@ -2,6 +2,21 @@ name: Validate ReForge release helpers
 
 on:
   workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'updater/**'
+      - 'scripts/**'
+      - '.github/workflows/validate-update-core.yml'
+      - '.github/workflows/patch-and-sign-youtube.yml'
+      - 'website/**'
+      - 'config/release-profile.json'
+      - 'UPSTREAM_PINS.json'
+      - 'README.md'
+      - 'BUILD_REPORT.md'
+      - 'SECURITY.md'
+      - 'UPDATER.md'
+      - 'DEVICE_TEST_PLAN.md'
   push:
     branches: [main]
     paths:
@@ -18,6 +33,10 @@ on:
       - 'scripts/create-release-metadata.py'
       - 'scripts/sign-update-metadata.ps1'
       - 'scripts/configure-github-release-signing-secrets.ps1'
+      - 'scripts/configure-github-rvp-signing-secrets.ps1'
+      - 'scripts/configure-public-signing-environments.ps1'
+      - 'scripts/publish-private-release.ps1'
+      - 'DEVICE_TEST_PLAN.md'
       - 'branding/**'
       - 'config/release-profile.json'
       - 'DEVICE_TEST_PLAN.md'
@@ -57,9 +76,34 @@ jobs:
           bash -n scripts/sign-youtube-apk.sh
           bash -n scripts/build-revanced-patches.sh
           bash -n scripts/check-upstream-drift.sh
-          python3 -m py_compile branding/generate_icon.py scripts/create-release-metadata.py scripts/inspect-source-apk.py scripts/audit-patches.py scripts/compare-feature-matrix.py
+          python3 -m py_compile branding/generate_icon.py scripts/create-release-metadata.py scripts/inspect-source-apk.py scripts/audit-patches.py scripts/compare-feature-matrix.py scripts/audit-signing-workflows.py scripts/audit-public-signing-environment-policy.py
           python3 scripts/compare-feature-matrix.py --self-test
+          python3 -B scripts/audit-signing-workflows.py
+          python3 - <<'PY'
+          from pathlib import Path
+          assert not Path('.github/workflows/patch-and-sign-youtube.yml').exists(), 'Proprietary APK patch/sign workflows must not live in the public source repository.'
+          print('Public source repository has no APK build or signing workflow.')
+          PY
+          python3 -B scripts/audit-public-signing-environment-policy.py --self-test
           python3 -B scripts/diagnose-device-log.py --self-test
+          python3 -B scripts/updater_build_config.py --self-test
+          python3 - <<'PY'
+          from pathlib import Path
+          build = Path('scripts/build-revanced-patches.sh').read_text(encoding='utf-8')
+          workflow = Path('.github/workflows/build-patches.yml').read_text(encoding='utf-8')
+          assert 'from updater_build_config import render_updater_config' in build
+          assert 'render_updater_config(config, client_id=client_id, repository_id=repository_id)' in build
+          expression_open = '$' + '{{'
+          expression_close = '}}'
+          expected_updater_variables = (
+              'REFORGE_GITHUB_APP_CLIENT_ID: ' + expression_open + ' vars.REFORGE_GITHUB_APP_CLIENT_ID ' + expression_close,
+              'REFORGE_PRIVATE_RELEASE_REPOSITORY_ID: ' + expression_open + ' vars.REFORGE_PRIVATE_RELEASE_REPOSITORY_ID ' + expression_close,
+          )
+          assert all(value in workflow for value in expected_updater_variables), (
+              'Patch workflow must consume the validated App client ID and private repository ID variables.'
+          )
+          print('Patch build consumes validated updater configuration and both public Actions variables.')
+          PY
           python3 -B website/scripts/validate_site.py
           python3 branding/generate_icon.py --output "$RUNNER_TEMP/youtube-reforge.png"
           python3 - "$RUNNER_TEMP/youtube-reforge.png" <<'PY'
@@ -95,11 +139,26 @@ jobs:
           permissions = {item.get(android + 'name') for item in root.findall('uses-permission')}
           receivers = root.find('application').findall('receiver')
           assert 'android.permission.REQUEST_INSTALL_PACKAGES' in permissions
+          assert 'android.permission.ACCESS_NETWORK_STATE' in permissions
           assert len(receivers) == 1 and receivers[0].get(android + 'name') == 'app.youtube.reforge.updater.UpdateInstallReceiver'
           assert receivers[0].get(android + 'exported') == 'false'
           print('Android installer manifest fragment parsed and is non-exported.')
           PY
-          ruby -e "require 'yaml'; YAML.load_file('.github/workflows/patch-and-sign-youtube.yml'); puts 'Patch/release workflow YAML parsed.'"
+          python3 - <<'PY'
+          from pathlib import Path
+          locator = Path('updater/android/src/main/java/app/youtube/reforge/updater/GitHubPrivateReleaseLocator.java').read_text()
+          policy = Path('updater/core/src/main/java/app/youtube/reforge/updater/GitHubPrivateReleasePolicy.java').read_text()
+          publisher = Path('scripts/publish-private-release.ps1').read_text()
+          assert 'REQUIRED_ASSETS = 3' in locator
+          for asset in ('youtube-reforge.apk', 'youtube-reforge-release.txt', 'youtube-reforge-release.txt.sig'):
+              assert asset in locator
+          assert '"uploaded".equals(asset.getString("state"))' in locator
+          assert 'ReForge-Private-Releases' in policy
+          assert 'YouTube-ReForge/releases/assets/' not in policy
+          assert '-AuthorizePrivateApkTransfer' in publisher
+          assert "--method PATCH" in publisher and "-F draft=false" in publisher
+          print('Private update source and explicit publisher gates are present.')
+          PY
           ruby -e "require 'yaml'; YAML.load_file('.github/workflows/sign-existing-patches.yml'); puts 'Existing-bundle signing workflow YAML parsed.'"
           ruby -e "require 'yaml'; YAML.load_file('.github/workflows/build-patches.yml'); puts 'Patch bundle workflow YAML parsed.'"
           ruby -e "require 'yaml'; YAML.load_file('.github/workflows/upstream-watch.yml'); puts 'Upstream watch workflow YAML parsed.'"
@@ -109,7 +168,6 @@ jobs:
           require 'tmpdir'
           workflows = %w[
             .github/workflows/sign-existing-patches.yml
-            .github/workflows/patch-and-sign-youtube.yml
             .github/workflows/build-patches.yml
           ]
           Dir.mktmpdir('reforge-workflow-shell') do |dir|
@@ -125,6 +183,14 @@ jobs:
             end
           end
           RUBY
+
+      - name: Test backup verification without extraction
+        shell: pwsh
+        run: ./scripts/test-restore-backup-verify-only.ps1
+
+      - name: Test signing Environment audit argument binding
+        shell: pwsh
+        run: ./scripts/test-signing-environment-audit-binding.ps1
 
       - name: Compile and run updater core security checks
         shell: bash
@@ -154,3 +220,21 @@ jobs:
           mkdir -p "$classes"
           mapfile -t sources < <(find updater/core/src/main/java updater/android/src/main/java -type f -name '*.java' -print | sort)
           javac -Xlint:all -Werror -cp "$sdk_root/platforms/android-34/android.jar" -d "$classes" "${sources[@]}"
+
+      - name: Audit live signing environment policies
+        id: signing_environment_audit
+        shell: bash
+        continue-on-error: true
+        run: python3 -B scripts/audit-public-signing-environment-policy.py
+
+      - name: Enforce signing environment policy gate
+        if: always()
+        shell: bash
+        env:
+          SIGNING_ENVIRONMENT_AUDIT_OUTCOME: ${{ steps.signing_environment_audit.outcome }}
+        run: |
+          if [[ "$SIGNING_ENVIRONMENT_AUDIT_OUTCOME" != 'success' ]]; then
+            echo 'Signing environment policy audit did not pass; release signing remains gated.' >&2
+            exit 1
+          fi
+

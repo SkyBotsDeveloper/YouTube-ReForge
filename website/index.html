@@ -39,10 +39,10 @@
           <a class="button button-primary" href="#release">See the verified build</a>
           <a class="button button-quiet" href="#features">Explore features <span aria-hidden="true">↓</span></a>
         </div>
-        <p class="candidate-note"><span class="pill">Build candidate</span> The updater is embedded; owner setup and real-device checks are still pending.</p>
+        <p class="candidate-note"><span class="pill">Build candidate</span> RC 2 embeds updater code, but still targets public source releases. Updated private-delivery source is under review and is not built into this candidate; device checks are pending.</p>
       </div>
       <aside class="hero-card" aria-label="Current build summary">
-        <div class="card-topline"><span class="spark" aria-hidden="true">✳</span><span>Current build</span><span class="card-tag">PRIVATE</span></div>
+        <div class="card-topline"><span class="spark" aria-hidden="true">✳</span><span>Current build</span><span class="card-tag">LOCAL</span></div>
         <div class="app-lockup">
           <img src="assets/reforge-icon.png" width="74" height="74" alt="YouTube ReForge app icon">
           <div><strong>20.40.45</strong><span>ReForge release candidate 2</span></div>
@@ -141,11 +141,11 @@
         </div>
         <div class="download-state" role="status">
           <span class="lock-glyph" aria-hidden="true">⌑</span>
-          <div><strong>No APK download is available</strong><span>RC 2 is a local release candidate. It is not approved for public distribution and has no private release asset yet.</span></div>
+          <div><strong>No APK download is available</strong><span>RC 2 is an untested local candidate. Its updater targets public source releases and cannot fetch private APK assets. Updated private-delivery source is not part of this candidate.</span></div>
           <span class="state-pill">CANDIDATE</span>
         </div>
-        <p class="owner-access-note">After phone testing and owner approval, the APK will be offered only through the private GitHub Releases page. GitHub sign-in and access to the private project are required.</p>
-        <a class="button button-outline private-release-link" href="https://github.com/SkyBotsDeveloper/YouTube-ReForge/releases" target="_blank" rel="noopener noreferrer">Owner / collaborator: open private Releases <span aria-hidden="true">↗</span></a>
+        <p class="owner-access-note">A private delivery channel is configured but contains no release assets. The owner reports that the GitHub App is registered and installed; live authorization and repository access have not been tested.</p>
+        <p class="owner-access-note">RC 2 still targets public source releases. Updated private-delivery updater source is under review and has not been built or tested on a device.</p>
       </div>
     </section>
 
@@ -153,13 +153,13 @@
       <div class="section-heading">
         <p class="eyebrow">Install only an approved build</p>
         <h2 id="install-title">A careful path<br><span>from download to first launch.</span></h2>
-        <p>RC 2 remains an untested candidate and is not available for installation from this site. These steps describe the owner-authenticated process for a later approved private release.</p>
+        <p>RC 2 remains an untested local candidate and is not available for installation from this site. Its updater cannot access private releases, and the private delivery channel has no release assets.</p>
       </div>
       <div class="install-grid">
         <article class="install-card">
           <span class="feature-index">01 / PRIVATE ACCESS</span>
           <h3>Sign in to GitHub</h3>
-          <p>Open the private Releases page above and sign in with an account that has access to the private ReForge repository. GitHub handles authentication; this website and app receive no GitHub token.</p>
+          <p>When an approved candidate is available, authorize its in-app GitHub flow with an account that can read the private release. This public website never handles GitHub credentials.</p>
         </article>
         <article class="install-card">
           <span class="feature-index">02 / VERIFY</span>
@@ -190,7 +190,7 @@
         <ol class="history-list">
           <li class="history-item">
             <span class="history-tag">RC 2</span>
-            <div><strong>Signed updater-enabled candidate · 13 December 2026</strong><p>YouTube 20.40.45 · ReVanced Patches 6.1.0 · 65 applied patches · Android API 28 minimum · four packaged ABIs.</p><p class="history-status">Private local candidate; APK integrity, signature, updater bytecode and manifest checks passed. GitHub App client ID setup and physical-device testing remain pending.</p></div>
+            <div><strong>Signed candidate with updater code · 13 December 2026</strong><p>YouTube 20.40.45 · ReVanced Patches 6.1.0 · 65 applied patches · Android API 28 minimum · four packaged ABIs.</p><p class="history-status">Local candidate; APK integrity, signature, updater bytecode and manifest checks passed. The embedded updater targets public source releases and is not operational. Updated private-delivery source is under review and device testing remains pending.</p></div>
             <span class="state-pill">NOT RELEASED</span>
           </li>
           <li class="history-item">
@@ -214,7 +214,7 @@
             <li>ReForge does not request or store Google passwords.</li>
             <li>GmsCore is an official, separate compatibility component.</li>
             <li>No analytics or third-party web fonts are loaded by this site.</li>
-            <li>RC 2 embeds the updater code; its GitHub App client ID is not configured and device behavior remains untested.</li>
+            <li>RC 2 embeds updater code that targets public source releases, so it cannot access private APK assets. Updated private-delivery source is under review and has not been built; device behavior remains untested.</li>
           </ul>
           <a class="text-link" href="https://gitlab.com/revanced/revanced-patches" target="_blank" rel="noopener noreferrer">ReVanced Patches upstream <span aria-hidden="true">↗</span></a>
           <a class="text-link" href="https://github.com/ReVanced/GmsCore" target="_blank" rel="noopener noreferrer">Official ReVanced GmsCore <span aria-hidden="true">↗</span></a>
@@ -225,7 +225,7 @@
     <section class="support-band shell" aria-labelledby="support-title">
       <div><p class="eyebrow">Need to check something?</p><h2 id="support-title">Start with the facts.</h2></div>
       <p>Runtime testing is pending. If you help test a candidate, share only a redacted crash summary and basic device/Android details. Never send account credentials or raw Google sign-in logs.</p>
-      <a class="button button-outline" href="https://github.com/SkyBotsDeveloper/YouTube-ReForge" target="_blank" rel="noopener noreferrer">Private project repository <span aria-hidden="true">↗</span></a>
+      <a class="button button-outline" href="https://github.com/SkyBotsDeveloper/YouTube-ReForge" target="_blank" rel="noopener noreferrer">Public source repository <span aria-hidden="true">↗</span></a>
     </section>
   </main>
 
@@ -238,3 +238,4 @@
   </footer>
 </body>
 </html>
+

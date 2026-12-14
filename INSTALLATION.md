@@ -1,13 +1,10 @@
 # Installation and GmsCore
 
-The latest verified local candidate is `output/youtube-reforge-rc2.apk` (181,419,824 bytes; SHA-256 `6bca287c6d862c103b786bde50726fe707b4ada715ac380ea4b104bd32da1678`). It identifies as `app.youtube.reforge`, label **YouTube ReForge**, version `20.40.45` / versionCode `2000000002`, and manifest minimum Android API 28. APK Signature Scheme v3 verifies with the persistent ReForge release certificate. RC 1 remains preserved at `output/youtube-reforge.apk`; the original `inputs/youtube.apk` remains unchanged.
+Release Candidate 2 is a signed local candidate, not a public download. Its SHA-256 is `6bca287c6d862c103b786bde50726fe707b4ada715ac380ea4b104bd32da1678`. It identifies as `app.youtube.reforge`, label **YouTube ReForge**, version `20.40.45` / version code `2000000002`, and declares Android API 28 as its minimum. APK Signature Scheme v3 verification passed.
 
-This is a locally built, private personal-use modification of Google's proprietary YouTube application. Do not upload or publicly redistribute it. No installation has been performed on a phone; Android installer behavior, playback, login, and notifications are unverified. The separate package identity is intended to coexist with the official YouTube package; device-specific conflicts are untested.
+No physical-device installation has been performed. Installer behavior, playback, account login, notifications, and device-specific conflicts remain unverified. A separate package identity is intended to coexist with the official YouTube app; that behavior still needs a device test.
 
-The selected official Patches 6.1.0 bundle declares YouTube 20.40.45 compatibility. RC 2 applies 64 compatible upstream patches plus the ReForge updater extension, including ReForge branding and package identity, official GmsCore support, and compatible upstream defaults. Exact results are in `output/youtube-reforge-rc2.apk.patch.log` and `.provenance.json`. The updater implementation is embedded, but its GitHub App public client ID is not configured and device behavior is untested.
+The candidate includes the official ReVanced **GmsCore support** patch, but does not bundle GmsCore. If Google Play Services is unavailable and account integration is needed, use only the [official ReVanced GmsCore releases](https://github.com/ReVanced/GmsCore/releases/latest). Never provide Google credentials to ReForge or bypass Android's normal installation confirmation.
 
-## Google account support
+The updated private-release updater source is still under review and has not been built into a candidate. Do not treat RC 2 as having a working updater.
 
-The APK includes the official upstream **GmsCore support** patch; it does not bundle a GmsCore APK, impersonate Google Play Services, or collect Google credentials. If the device lacks Google Play Services and account integration is needed, use only the [official ReVanced GmsCore releases](https://github.com/ReVanced/GmsCore/releases/latest) and verify their release authenticity. Account login and playback remain untested.
-
-Allow installation from the app used to open the APK only if you choose to sideload it; Android retains its normal package-installer confirmation. Do not disable Android security controls.
