@@ -180,6 +180,10 @@ jobs:
           end
           RUBY
 
+      - name: Test backup verification without extraction
+        shell: pwsh
+        run: ./scripts/test-restore-backup-verify-only.ps1
+
       - name: Compile and run updater core security checks
         shell: bash
         run: |
