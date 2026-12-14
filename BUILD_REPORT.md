@@ -1,12 +1,12 @@
 # Build report
 
-**Updated:** 2026-12-13 (Asia/Kolkata)
+**Updated:** 2026-12-14 (Asia/Kolkata)
 
 ## Current state
 
 Release Candidate 2 remains preserved as a signed, structurally checked local candidate. It has not been tested on a physical Android device and is not available for public download. RC 1 remains unchanged. No RC 3 has been built.
 
-The latest source branch is PR [#1](https://github.com/SkyBotsDeveloper/YouTube-ReForge/pull/1), at head `47b561e672869ad25201f856ed1066fddf2e00ff`. CI run [49134273213](https://github.com/SkyBotsDeveloper/YouTube-ReForge/actions/runs/49134273213) passed updater-core security tests and Android adapter compilation against API 34; the overall required check remains blocked by the signing-environment policy gate pending owner configuration. These checks do not constitute device runtime testing.
+The latest source branch is PR [#1](https://github.com/SkyBotsDeveloper/YouTube-ReForge/pull/1), at head `b4ad1f85e657022be17a6a4f0ad28e5800a15b31`. CI run [49228034432](https://github.com/SkyBotsDeveloper/YouTube-ReForge/actions/runs/49228034432) passed updater-core security tests, Android adapter compilation against API 34, synthetic backup verification-only tests, and the live signing-environment policy audit. These checks do not constitute device runtime testing.
 
 ## Release Candidate 2
 
