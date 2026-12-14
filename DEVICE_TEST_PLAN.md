@@ -29,7 +29,15 @@ With Return YouTube Dislike enabled, estimated likes and the API-unavailable toa
 
 The count had previously appeared when Spoof app version targeted 20.05.46. Under the current working configuration that spoof is off. This association is not a confirmed fix or root cause. The RC3 CLI catalog records the official RYD patch as successfully applied, but patch application alone does not prove runtime hook or layout matching.
 
-The exact failure point remains unknown: the available evidence cannot distinguish device-side fetch/video-ID-hook failure from a component-match/rendering issue in YouTube’s current layout. Prior filtered logcat contained no RYD/fetch/TLS/timeout diagnostics, which is inconclusive. DNS and TCP reachability checks do not prove successful TLS or an app-level API response. No phone settings, app data, or security controls were changed for this investigation. The official Patches API’s v6.2.1 metadata checked 2026-12-14 lists no RYD-specific fix; its bundle was not independently authenticated and is not substituted into RC3.
+The exact failure point remains unknown. The trusted source archive for RC3 confirms the video-ID hooks and the regular-player matcher `segmented_like_dislike_button.e`; RC3 contains the same matcher. A previous comparison with `.eml` came from a different archived integration revision and is not evidence of a mismatch. No current device fetch counters or live conversion context were obtained because ADB did not return a device. The laptop API query does not establish an app-side request.
+
+### Existing privacy-safe RYD diagnostics in RC3
+
+RC3 already includes the official RYD statistics category; no extra diagnostic patch is needed. Open **ReVanced Settings → Return YouTube Dislike → API statistics of this device**. If the category is hidden, enable **ReVanced Settings → Miscellaneous → Enable debugging**, close and reopen the app, and return to the RYD settings. The category shows fetch-call count, fetch failures, client rate-limit count, and last/average/minimum/maximum response time. These counters are in memory and reset after the app process stops.
+
+For a focused sample, after app restart open the affected video, wait for the RYD result, then reopen the statistics category. Share only those numeric values. If component context is also needed, run `python -B scripts/diagnose-ryd-log.py <local-log-file>` on an exported debug log and share only its JSON summary; never share the raw log, which can contain video IDs and other log data. The tool emits counts and matcher-presence flags only. Debug logging must have been enabled; zero log events are inconclusive.
+
+No playback or spoof setting needs to change for this diagnostic. The API's newer `v6.2.1` metadata has no RYD-specific fix, and its source/bundle trust chain was not verified for this candidate, so RC3 remains unchanged.
 
 ## Still unverified or unresolved
 
