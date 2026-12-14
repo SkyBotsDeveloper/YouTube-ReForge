@@ -233,6 +233,28 @@ print(hashlib.sha256(manifest_bytes).hexdigest())
 PY
 )"
 
+# Optional, isolated RYD diagnosis only. Normal and release builds remain clean
+# unless a maintainer explicitly dispatches the workflow with this flag.
+REFORGE_RYD_DIAGNOSTICS="${REFORGE_RYD_DIAGNOSTICS:-false}"
+DIAGNOSTIC_OVERLAY_MANIFEST_SHA256="none"
+case "$REFORGE_RYD_DIAGNOSTICS" in
+  true)
+    DIAGNOSTIC_MANIFEST="$WORK/ryd-diagnostic-overlay-manifest.json"
+    python3 "$ROOT/scripts/apply-reforge-ryd-diagnostics.py" \
+      --source-root "$PATCHES_DIR" \
+      --source-commit "$PATCHES_COMMIT" \
+      --manifest "$DIAGNOSTIC_MANIFEST"
+    DIAGNOSTIC_OVERLAY_MANIFEST_SHA256="$(sha256sum "$DIAGNOSTIC_MANIFEST" | awk '{print $1}')"
+    cp "$DIAGNOSTIC_MANIFEST" "$OUT/ryd-diagnostic-overlay-manifest.json"
+    ;;
+  false)
+    ;;
+  *)
+    echo 'REFORGE_RYD_DIAGNOSTICS must be exactly true or false.' >&2
+    exit 2
+    ;;
+esac
+
 export ANDROID_HOME="$SDK_ROOT"
 export ANDROID_SDK_ROOT="$SDK_ROOT"
 export REFORGE_LOCAL_MAVEN="$LOCAL_MAVEN"
@@ -266,8 +288,11 @@ tar -C "$WORK" \
   official-revanced-patches official-patches-gradle-plugin official-protobuf-gradle-plugin
 
 sha256sum "$OUT/$RVP_NAME" "$OUT/revanced-patches-corresponding-source.tar.gz" > "$OUT/SHA256SUMS"
-python3 - "$OUT" "$RVP_NAME" "$PATCHES_COMMIT" "$PATCHES_VERSION" "$PATCH_PLUGIN_COMMIT" "$PATCH_PLUGIN_VERSION" "$CLI_COMMIT" "$CLI_VERSION" "$CLI_SHA256" "$GRADLE_VERSION" "$GRADLE_SHA256" "$ANDROID_PLATFORM" "$ANDROID_BUILD_TOOLS" "$PROTOBUF_PLUGIN_COMMIT" "$REFORGE_OVERLAY_COMMIT" "$OVERLAY_MANIFEST_SHA256" <<'PY'
-import hashlib, json, pathlib, sys
+if [[ "$REFORGE_RYD_DIAGNOSTICS" == 'true' ]]; then
+  sha256sum "$OUT/ryd-diagnostic-overlay-manifest.json" >> "$OUT/SHA256SUMS"
+fi
+python3 - "$OUT" "$RVP_NAME" "$PATCHES_COMMIT" "$PATCHES_VERSION" "$PATCH_PLUGIN_COMMIT" "$PATCH_PLUGIN_VERSION" "$CLI_COMMIT" "$CLI_VERSION" "$CLI_SHA256" "$GRADLE_VERSION" "$GRADLE_SHA256" "$ANDROID_PLATFORM" "$ANDROID_BUILD_TOOLS" "$PROTOBUF_PLUGIN_COMMIT" "$REFORGE_OVERLAY_COMMIT" "$OVERLAY_MANIFEST_SHA256" "$REFORGE_RYD_DIAGNOSTICS" "$DIAGNOSTIC_OVERLAY_MANIFEST_SHA256" <<'PY'
+import hashlib, json, os, pathlib, sys
 out = pathlib.Path(sys.argv[1])
 artifact = out / sys.argv[2]
 sha = hashlib.sha256(artifact.read_bytes()).hexdigest()
@@ -276,6 +301,7 @@ data = {
   "artifact": {"file": artifact.name, "sha256": sha, "signed": False, "cli_provenance_verified": False},
   "patch_source": {"url": "https://gitlab.com/revanced/revanced-patches", "commit": sys.argv[3], "version": sys.argv[4], "license": "GNU GPL version 3"},
   "reforge_updater_overlay": {"repository": "https://github.com/SkyBotsDeveloper/YouTube-ReForge", "source_commit": sys.argv[15], "manifest_sha256": sys.argv[16], "patch_name": "ReForge updater", "license": "GPL-3.0-only", "included_in_bundle": True},
+  "reforge_ryd_diagnostic_overlay": {"enabled": sys.argv[17] == "true", "candidate_only": True, "manifest_sha256": sys.argv[18]},
   "patch_gradle_plugin": {"url": "https://github.com/ReVanced/revanced-patches-gradle-plugin", "commit": sys.argv[5], "version": sys.argv[6], "local_maven_resolution_patch": True},
   "cli": {"url": "https://github.com/ReVanced/revanced-cli", "commit": sys.argv[7], "version": sys.argv[8], "jar_sha256": sys.argv[9]},
   "gradle": {"version": sys.argv[10], "distribution_sha256": sys.argv[11]},
@@ -291,5 +317,7 @@ sha256sum "$OUT/build-provenance.json" >> "$OUT/SHA256SUMS"
 RVP_SHA256="$(sha256sum "$OUT/$RVP_NAME" | awk '{print $1}')"
 echo "Built unsigned ReVanced Patches bundle: $OUT/$RVP_NAME"
 echo "SHA-256: $RVP_SHA256"
+if [[ "$REFORGE_RYD_DIAGNOSTICS" == 'true' ]]; then
+  echo 'This is an isolated RYD diagnostic candidate; it is not a normal ReForge build and is not an APK.'
+fi
 echo "This RVP has no trusted signature or build attestation; the official CLI must reject it unless a separate approved trust signature/attestation is configured."
-

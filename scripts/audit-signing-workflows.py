@@ -94,6 +94,48 @@ def main() -> int:
                 f"{sorted(unexpected_jobs)}."
             )
 
+    trusted_path = workflow_directory / "verify-signing-environments.yml"
+    if not trusted_path.is_file():
+        errors.append("Missing trusted signing-environment policy workflow.")
+    else:
+        trusted = trusted_path.read_text(encoding="utf-8")
+        required_tokens = (
+            "workflow_run:",
+            "workflows: [Validate ReForge release helpers]",
+            "types: [completed]",
+            "if: ${{ github.event.workflow_run.event == 'pull_request' }}",
+            "permissions: {}",
+            "actions: read",
+            "contents: read",
+            "pull-requests: read",
+            "statuses: write",
+            "ref: main",
+            "persist-credentials: false",
+            "python3 -B scripts/report-signing-environment-status.py",
+        )
+        for token in required_tokens:
+            if token not in trusted:
+                errors.append(f"Trusted environment workflow is missing required boundary: {token}.")
+        if "actions/download-artifact" in trusted or "pull_request_target:" in trusted:
+            errors.append("Trusted environment workflow must not consume PR artifacts or use pull_request_target.")
+        if "${{ secrets." in trusted or "environment:" in trusted:
+            errors.append("Trusted environment workflow must not access long-lived secrets or signing Environments.")
+
+    reporter_path = ROOT / "scripts/report-signing-environment-status.py"
+    if not reporter_path.is_file():
+        errors.append("Missing trusted environment status reporter.")
+    else:
+        reporter = reporter_path.read_text(encoding="utf-8")
+        for token in (
+            "VALIDATION_WORKFLOW_ID = 450731288",
+            "workflow.get(\"event\") != \"pull_request\"",
+            "head.get(\"sha\", \"\")).lower() == sha",
+            '"Authorization": f"Bearer {token}"',
+            '"context": STATUS_CONTEXT',
+        ):
+            if token not in reporter:
+                errors.append(f"Trusted environment reporter is missing required binding: {token}.")
+
     if errors:
         raise SystemExit("\n".join(errors))
     print("Patch-bundle signing references are confined to protected Environments; public workflows do not reference APK signing secrets.")

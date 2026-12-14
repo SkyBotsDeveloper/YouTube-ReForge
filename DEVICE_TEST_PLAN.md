@@ -31,13 +31,15 @@ The count had previously appeared when Spoof app version targeted 20.05.46. Unde
 
 The exact failure point remains unknown. The trusted source archive for RC3 confirms the video-ID hooks and the regular-player matcher `segmented_like_dislike_button.e`; RC3 contains the same matcher. A previous comparison with `.eml` came from a different archived integration revision and is not evidence of a mismatch. No current device fetch counters or live conversion context were obtained because ADB did not return a device. The laptop API query does not establish an app-side request.
 
-### Existing privacy-safe RYD diagnostics in RC3
+### RYD diagnostics and privacy
 
-RC3 already includes the official RYD statistics category; no extra diagnostic patch is needed. Open **ReVanced Settings → Return YouTube Dislike → API statistics of this device**. If the category is hidden, enable **ReVanced Settings → Miscellaneous → Enable debugging**, close and reopen the app, and return to the RYD settings. The category shows fetch-call count, fetch failures, client rate-limit count, and last/average/minimum/maximum response time. These counters are in memory and reset after the app process stops.
+No manual settings inspection or counter collection is being requested. `scripts/collect-ryd-diagnostics.py` can automatically read only the dedicated `ReForgeRydDiag` tag from exactly one authorized ADB device and emit sanitized aggregate JSON. It does not save or print raw logs or the device serial. RC3 does not contain that candidate-only tag, so this collector cannot extract RC3's in-app preference counters; it returns no instrumented samples for RC3.
 
-For a focused sample, after app restart open the affected video, wait for the RYD result, then reopen the statistics category. Share only those numeric values. If component context is also needed, run `python -B scripts/diagnose-ryd-log.py <local-log-file>` on an exported debug log and share only its JSON summary; never share the raw log, which can contain video IDs and other log data. The tool emits counts and matcher-presence flags only. Debug logging must have been enabled; zero log events are inconclusive.
+The isolated candidate overlay is opt-in and pinned to the trusted ReVanced Patches `6.1.0` commit. Its log fields are limited to fetch/failure/rate-limit counts, elapsed time, HTTP status, hook presence, and boolean layout matches. Layout samples are deduplicated and capped at the 64 possible combinations per process. It emits no IDs, URLs, labels, response bodies, account data, or exception text. The current revision passed fixture tests and the unprivileged PR #9 cloud Gradle compile [49404360329](https://github.com/SkyBotsDeveloper/YouTube-ReForge/actions/runs/49404360329). That run skipped signing and upload; no signed bundle or APK was retained. The overlay has not been run on a device. No RC3 playback or spoof setting needs to change.
 
-No playback or spoof setting needs to change for this diagnostic. The API's newer `v6.2.1` metadata has no RYD-specific fix, and its source/bundle trust chain was not verified for this candidate, so RC3 remains unchanged.
+This execution host currently lists no ADB device and exposes no present Android/Samsung/ADB USB node. ADB starts but the managed runner does not retain its server process across commands. If a diagnostic candidate later needs physical validation, the only physical prerequisite is making the authorized phone available over this host's ADB USB transport; no settings changes, log export, account data, screenshots, or manual counter reading are required. No such request is being made now.
+
+The official Patches API currently reports `v6.2.1`; its release notes include a layout-filter fix and a Spoof video streams Reel-client change, but no RYD-specific change. The official GitLab tags page does not expose a matching stable `v6.2.1` source tag. The bundle and signature could not be fetched from this host because its DNS cannot resolve the official API domain, so the release is not trusted or adopted for RC3.
 
 ## Still unverified or unresolved
 
@@ -45,6 +47,6 @@ No playback or spoof setting needs to change for this diagnostic. The API's newe
 - RYD count behavior with the current final settings; root cause and minimal code fix are not established.
 - Long-duration stability and broader device/Android/ABI compatibility.
 - Updater Device Flow, private asset retrieval, signed update processing, and Android installation.
-- Duplicate ReForge/GmsCore launcher icons were reported; no profile or package changes were made, and their cause is unresolved.
+- RC3's manifest declares 25 launcher aliases, exactly one enabled. That rules out multiple enabled ReForge aliases in the APK manifest. GmsCore is a separate app with its own icon; whether the Samsung launcher displays a stale/duplicate entry remains unverified because this executor has no connected device.
 
 Do not use the updater to install an update during this test. No APK transfer or distribution is authorized. Never collect account details, tokens, Android IDs, screenshots, or raw sign-in logs. A concise, sanitized result is sufficient.

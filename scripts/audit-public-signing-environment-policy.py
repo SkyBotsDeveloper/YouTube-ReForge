@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import json
 import math
+import os
 import time
 from email.utils import parsedate_to_datetime
 import urllib.error
@@ -69,6 +70,7 @@ def _rate_limit_delay(error: urllib.error.HTTPError, now: Callable[[], float]) -
 def fetch_json(
     url: str,
     *,
+    token: str | None = None,
     opener: Callable[..., Any] | None = None,
     sleeper: Callable[[float], None] | None = None,
     now: Callable[[], float] | None = None,
@@ -76,14 +78,16 @@ def fetch_json(
     opener = opener or urllib.request.urlopen
     sleeper = sleeper or time.sleep
     now = now or time.time
-    request = urllib.request.Request(
-        url,
-        headers={
+    headers = {
             "Accept": "application/vnd.github+json",
             "User-Agent": "YouTube-ReForge-read-only-environment-audit",
             "X-GitHub-Api-Version": "2026-03-10",
-        },
-    )
+    }
+    if token:
+        if not token.isascii() or any(character.isspace() for character in token):
+            raise RuntimeError("GitHub environment audit token had an invalid format.")
+        headers["Authorization"] = f"Bearer {token}"
+    request = urllib.request.Request(url, headers=headers)
     for attempt in range(2):
         try:
             with opener(request, timeout=15) as response:
@@ -171,6 +175,16 @@ def self_test() -> None:
     ) == {"ok": True}
     assert calls == 2 and delays == [31]
 
+    captured_authorization: list[str | None] = []
+
+    def authenticated_success(request: urllib.request.Request, timeout: int) -> FakeResponse:
+        assert timeout == 15
+        captured_authorization.append(request.get_header("Authorization"))
+        return FakeResponse()
+
+    assert fetch_json("https://api.github.com/test", token="fixture-token", opener=authenticated_success) == {"ok": True}
+    assert captured_authorization == ["Bearer fixture-token"]
+
     def rate_limit_too_long(_request: urllib.request.Request, timeout: int) -> FakeResponse:
         assert timeout == 15
         raise urllib.error.HTTPError(
@@ -196,8 +210,9 @@ def main() -> int:
     unknown_types: list[str] = []
     for name in ENVIRONMENTS:
         encoded = urllib.parse.quote(name, safe="")
-        environment = fetch_json(f"{API_ROOT}/{encoded}")
-        policies = fetch_json(f"{API_ROOT}/{encoded}/deployment-branch-policies?per_page=100")
+        token = os.environ.get("GITHUB_TOKEN")
+        environment = fetch_json(f"{API_ROOT}/{encoded}", token=token)
+        policies = fetch_json(f"{API_ROOT}/{encoded}/deployment-branch-policies?per_page=100", token=token)
         problems, type_known = validate(environment, policies)
         if problems:
             errors.append(f"{name}: protection policy check failed ({', '.join(problems)}).")
@@ -214,4 +229,3 @@ def main() -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
-

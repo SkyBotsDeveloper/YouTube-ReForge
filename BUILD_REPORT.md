@@ -1,6 +1,6 @@
 # Build report
 
-**Updated:** 2026-12-14 (Asia/Kolkata)
+**Updated:** 2026-12-15 (Asia/Kolkata)
 
 ## Current state
 
@@ -17,6 +17,18 @@ The owner tested an affected public video against the Return YouTube Dislike API
 RC3 includes the official RYD statistics screen when ReVanced debugging is enabled. It reports fetch count, failures, rate limits, and last/average/minimum/maximum response times. The build log confirms both `Enable debugging` and `Return YouTube Dislike` applied. Current on-device values were not available: the read-only ADB probe stalled without a connected-device listing, and local `diagnose-device-log.py` only summarizes crash/ANR evidence. The new offline `scripts/diagnose-ryd-log.py` emits only privacy-safe counts and whether debug conversion contexts match the pinned `.e` marker; it never prints IDs or log lines. No runtime RYD hook was modified.
 
 The root cause remains unresolved because no current device counters or conversion-context observations have been collected. The laptop-side API success does not establish app-side HTTPS success. Earlier RYD display with Spoof app version targeting 20.05.46 is an association, not a fix. The current working state remains Google signed in, Spoof video streams OFF, and Spoof app version OFF; the observed buffering with stream spoofing ON remains unexplained. The official Patches API reports stable v6.2.1 without an RYD-specific change, but its matching source and artifact trust chain are not verified here. RC3 and its signing identity remain unchanged; no rebuild is proposed.
+
+## 2026-12-15 diagnostic candidate and host check
+
+The current execution host has the existing Platform Tools 37.0.3. A bounded `adb devices -l` probe exits normally but lists no device; Windows currently exposes no present Samsung/Android/ADB USB node. The managed command boundary does not retain the ADB daemon between commands, so later probes start a fresh daemon. This host cannot retrieve phone counters or logcat now. No account state, settings, screen, or raw logs were read.
+
+Added an opt-in, isolated source overlay at [scripts/apply-reforge-ryd-diagnostics.py](scripts/apply-reforge-ryd-diagnostics.py), plus [scripts/collect-ryd-diagnostics.py](scripts/collect-ryd-diagnostics.py) and expanded [scripts/diagnose-ryd-log.py](scripts/diagnose-ryd-log.py). The overlay is pinned to the trusted ReVanced Patches `6.1.0` commit and emits only fetch counts, failures, rate limits, elapsed time, HTTP status, hook-presence flags, and allowlisted layout-match booleans under `ReForgeRydDiag`. Layout samples are deduplicated and capped at the 64 possible boolean combinations per process, avoiding per-render log spam. The collector accepts exactly one authorized ADB device, requests only that tag, bounds output and time, keeps serial and raw lines in memory, and emits only the JSON summary. No diagnostic overlay is enabled in normal builds.
+
+An earlier revision of the overlay was applied to the two relevant files extracted from the SHA-256-verified RC3 corresponding-source archive. The current deduplicating revision passed fixture tests and was applied to the freshly fetched pinned source in the unprivileged PR #9 cloud build [49404360329](https://github.com/SkyBotsDeveloper/YouTube-ReForge/actions/runs/49404360329); Gradle reported `BUILD SUCCESSFUL`. The workflow skipped signing and artifact upload for this pull request. This verifies source compilation only: no signed bundle or APK was produced or retained, and the overlay has not run on a device. RC3, its key, settings, and working playback configuration are unchanged. The cloud patch workflow supports an explicit diagnostic-candidate input, compiles relevant PRs without uploading artifacts, and leaves protected main-branch signing unchanged.
+
+Current official metadata still reports ReVanced Patches `v6.2.1`, whose changelog lists a YouTube layout-filter fix and a Spoof video streams Reel-client fix, but no RYD fix. The official GitLab tags page still exposes `v6.1.0` and `v6.1.1-dev.4`, not a matching `v6.2.1` source tag. This host's DNS cannot resolve `api.revanced.app` or `gitlab.com`, so the `6.2.1` bundle, upstream signature, complete catalog, source commit, and CLI compatibility could not be independently verified here. It is not adopted. The trusted `6.1.0` source, bundle, and RC3 remain the verified chain.
+
+Static inspection of RC3's binary manifest found 25 launcher aliases, exactly one enabled. The APK therefore declares one active ReForge launcher entry. GmsCore is a separate companion package and may have its own icon. This does not verify the Samsung launcher display/cache because no device is visible to this host.
 
 ## Release candidates
 
