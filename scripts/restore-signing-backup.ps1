@@ -3,8 +3,9 @@ param(
     [Parameter(Mandatory)]
     [string] $Backup,
 
-    [Parameter(Mandatory)]
-    [string] $Destination
+    [string] $Destination,
+
+    [switch] $VerifyOnly
 )
 
 $ErrorActionPreference = 'Stop'
@@ -13,15 +14,25 @@ Add-Type -AssemblyName System.IO.Compression
 
 $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 $backupPath = [IO.Path]::GetFullPath($Backup)
-$destinationPath = [IO.Path]::GetFullPath($Destination)
 if ([IO.Path]::GetExtension($backupPath) -ne '.ytrbackup') { throw 'The backup file must use the .ytrbackup extension.' }
 if (-not (Test-Path -LiteralPath $backupPath -PathType Leaf)) { throw 'The encrypted backup file does not exist.' }
-if ($destinationPath.StartsWith($repoRoot + [IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase)) {
-    throw 'Restore the signing material outside the project workspace.'
+if ($VerifyOnly) {
+    if (-not [string]::IsNullOrWhiteSpace($Destination)) {
+        throw 'Do not supply a destination with -VerifyOnly; no files will be extracted.'
+    }
+    $destinationPath = $null
+    $parent = $null
 }
-if (Test-Path -LiteralPath $destinationPath) { throw 'The restore destination already exists; refusing to overwrite it.' }
-$parent = Split-Path -Parent $destinationPath
-if (-not (Test-Path -LiteralPath $parent -PathType Container)) { throw 'The restore parent directory must already exist.' }
+else {
+    if ([string]::IsNullOrWhiteSpace($Destination)) { throw 'Specify -Destination when restoring files.' }
+    $destinationPath = [IO.Path]::GetFullPath($Destination)
+    if ($destinationPath.StartsWith($repoRoot + [IO.Path]::DirectorySeparatorChar, [StringComparison]::OrdinalIgnoreCase)) {
+        throw 'Restore the signing material outside the project workspace.'
+    }
+    if (Test-Path -LiteralPath $destinationPath) { throw 'The restore destination already exists; refusing to overwrite it.' }
+    $parent = Split-Path -Parent $destinationPath
+    if (-not (Test-Path -LiteralPath $parent -PathType Container)) { throw 'The restore parent directory must already exist.' }
+}
 
 function Convert-SecureStringToCharacters([Security.SecureString] $Value) {
     $pointer = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($Value)
@@ -125,6 +136,11 @@ try {
     }
     if ($totalExpanded -gt 4194304) { throw 'The backup exceeds the 4 MiB expanded-size safety limit.' }
 
+    if ($VerifyOnly) {
+        'Encrypted backup authenticated and decrypted in memory; expected inventory and size checks passed. No signing files were extracted.'
+        return
+    }
+
     $currentSid = [Security.Principal.WindowsIdentity]::GetCurrent().User
     $systemSid = [Security.Principal.SecurityIdentifier]::new('S-1-5-18')
     $directorySecurity = [Security.AccessControl.DirectorySecurity]::new()
@@ -182,3 +198,4 @@ finally {
         }
     }
 }
+
