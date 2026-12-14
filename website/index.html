@@ -39,13 +39,13 @@
           <a class="button button-primary" href="#release">See the verified build</a>
           <a class="button button-quiet" href="#features">Explore features <span aria-hidden="true">↓</span></a>
         </div>
-        <p class="candidate-note"><span class="pill">Build candidate</span> RC 2 embeds updater code, but still targets public source releases. Updated private-delivery source is under review and is not built into this candidate; device checks are pending.</p>
+        <p class="candidate-note"><span class="pill">Build candidate</span> RC 3 passed a partial smoke test on one phone. Google login, SponsorBlock, Return YouTube Dislike, and updater operation remain unverified.</p>
       </div>
       <aside class="hero-card" aria-label="Current build summary">
         <div class="card-topline"><span class="spark" aria-hidden="true">✳</span><span>Current build</span><span class="card-tag">LOCAL</span></div>
         <div class="app-lockup">
           <img src="assets/reforge-icon.png" width="74" height="74" alt="YouTube ReForge app icon">
-          <div><strong>20.40.45</strong><span>ReForge release candidate 2</span></div>
+          <div><strong>20.40.45</strong><span>ReForge release candidate 3</span></div>
         </div>
         <div class="summary-grid">
           <div><span>Patch source</span><strong>ReVanced 6.1.0</strong></div>
@@ -121,19 +121,19 @@
 
     <section class="section shell release-section" id="release" aria-labelledby="release-title">
       <div class="section-heading release-heading">
-        <p class="eyebrow">Release notes · 13 December 2026</p>
+        <p class="eyebrow">Release candidate · 14 December 2026</p>
         <h2 id="release-title">Built carefully.<br><span>Still in candidate testing.</span></h2>
-        <p>The signed APK has passed automated integrity and identity checks. It has not passed real-device testing, and no APK release is currently available.</p>
+        <p>The signed APK passed automated checks and a partial smoke test on one phone: installation, video and music playback, seeking, Shorts, and background audio. Login and several features remain untested. No APK release is available.</p>
       </div>
       <div class="release-card">
         <div class="release-meta">
-          <div><span class="meta-label">Build</span><strong>YouTube ReForge · RC 2</strong></div>
+          <div><span class="meta-label">Build</span><strong>YouTube ReForge · RC 3</strong></div>
           <div><span class="meta-label">Base app</span><strong>YouTube 20.40.45</strong></div>
-          <div><span class="meta-label">Android version code</span><strong>2000000002</strong></div>
+          <div><span class="meta-label">Android version code</span><strong>2000000029</strong></div>
         </div>
         <div class="hash-block">
           <span class="meta-label">APK SHA-256</span>
-          <code>6bca287c6d862c103b786bde50726fe707b4ada715ac380ea4b104bd32da1678</code>
+          <code>079ec69dea5d23d5c4ce15cef430e20449ea04a9d03c2c0579eab7a760e78445</code>
         </div>
         <div class="hash-block cert-block">
           <span class="meta-label">Release certificate SHA-256</span>
@@ -141,11 +141,11 @@
         </div>
         <div class="download-state" role="status">
           <span class="lock-glyph" aria-hidden="true">⌑</span>
-          <div><strong>No APK download is available</strong><span>RC 2 is an untested local candidate. Its updater targets public source releases and cannot fetch private APK assets. Updated private-delivery source is not part of this candidate.</span></div>
+          <div><strong>No APK download is available</strong><span>RC 3 is a partially tested local candidate. Its private-delivery updater is embedded and configured, but live authentication, asset retrieval, and update installation remain unverified.</span></div>
           <span class="state-pill">CANDIDATE</span>
         </div>
-        <p class="owner-access-note">A private delivery channel is configured but contains no release assets. The owner reports that the GitHub App is registered and installed; live authorization and repository access have not been tested.</p>
-        <p class="owner-access-note">RC 2 still targets public source releases. Updated private-delivery updater source is under review and has not been built or tested on a device.</p>
+        <p class="owner-access-note">The GitHub App is registered and its client ID is configured in RC 3. Device Flow authorization and private-repository access have not been tested live.</p>
+        <p class="owner-access-note">The private delivery channel contains no release assets. Distribution is not authorized, and no APK is hosted on this public site.</p>
       </div>
     </section>
 
@@ -153,7 +153,7 @@
       <div class="section-heading">
         <p class="eyebrow">Install only an approved build</p>
         <h2 id="install-title">A careful path<br><span>from download to first launch.</span></h2>
-        <p>RC 2 remains an untested local candidate and is not available for installation from this site. Its updater cannot access private releases, and the private delivery channel has no release assets.</p>
+        <p>RC 3 remains a partially tested local candidate and is not available for installation from this site. The private delivery channel has no release assets, and updater behavior has not been tested on a device.</p>
       </div>
       <div class="install-grid">
         <article class="install-card">
@@ -164,7 +164,7 @@
         <article class="install-card">
           <span class="feature-index">02 / VERIFY</span>
           <h3>Check the release identity</h3>
-          <p>Compare the downloaded file's SHA-256 and signing certificate with the approved release notes. Stop if either differs. RC 2's values are reference data, not release authorization.</p>
+          <p>Compare the downloaded file's SHA-256 and signing certificate with approved release notes. RC 3's values are reference data, not release authorization.</p>
         </article>
         <article class="install-card">
           <span class="feature-index">03 / ANDROID INSTALLER</span>
@@ -184,13 +184,18 @@
       <div class="section shell">
         <div class="section-heading">
           <p class="eyebrow">Release history</p>
-          <h2 id="history-title">Two candidates.<br><span>No public release.</span></h2>
+          <h2 id="history-title">Three candidates.<br><span>No public release.</span></h2>
           <p>Only verified project milestones appear here. A local candidate is not a downloadable release.</p>
         </div>
         <ol class="history-list">
           <li class="history-item">
+            <span class="history-tag">RC 3</span>
+            <div><strong>Signed candidate with private-delivery updater · 14 December 2026</strong><p>YouTube 20.40.45 · ReVanced Patches 6.1.0 · 65 applied patches · Android API 28 minimum · four packaged ABIs.</p><p class="history-status">APK integrity and signature checks passed. One phone passed installation, playback, seeking, Shorts, and background audio. Login, SponsorBlock, Return YouTube Dislike, and updater operation remain unverified. No release asset or download is available.</p></div>
+            <span class="state-pill">NOT RELEASED</span>
+          </li>
+          <li class="history-item">
             <span class="history-tag">RC 2</span>
-            <div><strong>Signed candidate with updater code · 13 December 2026</strong><p>YouTube 20.40.45 · ReVanced Patches 6.1.0 · 65 applied patches · Android API 28 minimum · four packaged ABIs.</p><p class="history-status">Local candidate; APK integrity, signature, updater bytecode and manifest checks passed. The embedded updater targets public source releases and is not operational. Updated private-delivery source is under review and device testing remains pending.</p></div>
+            <div><strong>Signed candidate with updater code · 13 December 2026</strong><p>YouTube 20.40.45 · ReVanced Patches 6.1.0 · 65 applied patches · Android API 28 minimum · four packaged ABIs.</p><p class="history-status">Local candidate; APK integrity and signature checks passed. It predates the private-delivery updater integration and has not been tested on a physical device.</p></div>
             <span class="state-pill">NOT RELEASED</span>
           </li>
           <li class="history-item">
@@ -214,7 +219,7 @@
             <li>ReForge does not request or store Google passwords.</li>
             <li>GmsCore is an official, separate compatibility component.</li>
             <li>No analytics or third-party web fonts are loaded by this site.</li>
-            <li>RC 2 embeds updater code that targets public source releases, so it cannot access private APK assets. Updated private-delivery source is under review and has not been built; device behavior remains untested.</li>
+            <li>RC 3 embeds the private-delivery updater and public GitHub App client ID. Live Device Flow, private asset retrieval, and update installation remain unverified. Baseline playback passed on one phone.</li>
           </ul>
           <a class="text-link" href="https://gitlab.com/revanced/revanced-patches" target="_blank" rel="noopener noreferrer">ReVanced Patches upstream <span aria-hidden="true">↗</span></a>
           <a class="text-link" href="https://github.com/ReVanced/GmsCore" target="_blank" rel="noopener noreferrer">Official ReVanced GmsCore <span aria-hidden="true">↗</span></a>
@@ -238,4 +243,3 @@
   </footer>
 </body>
 </html>
-

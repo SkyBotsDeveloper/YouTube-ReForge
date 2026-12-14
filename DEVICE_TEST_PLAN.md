@@ -1,6 +1,6 @@
 # RC3 real-device smoke test
 
-RC3 is a signed local candidate. It has not been installed or tested on a physical device. Run this short check on one Android 9 / API 28+ device with an ABI listed in [BUILD_REPORT.md](BUILD_REPORT.md). This is a smoke test, not a compatibility claim.
+RC3 is a signed local candidate. It installed and passed a partial smoke test on one Android 17 / arm64 phone. The remaining checks below do not establish broader compatibility or authorize distribution.
 
 ## Before installation
 
@@ -10,14 +10,13 @@ RC3 is a signed local candidate. It has not been installed or tested on a physic
 
 ## Essential checks
 
-- [ ] Install and launch; confirm ReVanced Settings opens and a harmless preference remains after force-stop and relaunch.
-- [ ] Play a public video, seek, change quality and speed, rotate once, and confirm playback continues normally.
-- [ ] Open Shorts, play one, then use the available action to open it in the regular player.
-- [ ] Start a public video, lock the screen for about one minute, unlock, and confirm expected background playback controls and audio.
-- [ ] Confirm SponsorBlock controls appear and a known segment is handled when available; confirm a Return YouTube Dislike rating appears where data is available.
-- [ ] If account access is needed, use only the official ReVanced GmsCore flow. Never provide Google credentials to ReForge or record account details.
+- [x] Install and launch. ADB found the expected package and version, and no crash or ANR was recorded.
+- [x] Play normal video and music, seek, and play Shorts (owner observed).
+- [x] Lock the screen during playback and confirm background audio (owner observed).
+- [ ] Check ReVanced Settings and harmless preference persistence, video quality/speed/rotation, and opening a Short in the regular player.
+- [ ] Check SponsorBlock on a video with a known segment and Return YouTube Dislike where rating data is available.
+- [ ] If account access is needed, use only installed official ReVanced GmsCore; Google login has not been tested. Never record account details.
 
 The updater is embedded but not operationally verified. Do not use it to install an update during this smoke test: the private delivery repository has no authorized APK release, and no live Device Flow or update installation has been verified.
 
 Record only phone manufacturer/model, Android version/API, ABI, Google Play Services present/absent, candidate version, and pass/fail symptoms. Do not capture screenshots of account pages or collect account identifiers, tokens, Android IDs, or unredacted logs. A concise result is enough: `model | API | ABI | checks passed/failed | sanitized symptom`.
-
