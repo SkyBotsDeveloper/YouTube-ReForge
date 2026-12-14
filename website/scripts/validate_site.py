@@ -159,29 +159,37 @@ def validate(root: Path = ROOT) -> list[str]:
         errors.append("Public source Releases must not be presented as private APK delivery.")
     if item.get("downloadAvailable") is not False:
         errors.append("Candidate website must not claim a private download is available before release approval.")
-    if item.get("status") != "local-untested-candidate":
-        errors.append("The current release must remain marked as a local untested candidate.")
-    if (item.get("realDeviceTested") is not False or item.get("updaterIntegrated") is not True
+    if item.get("status") != "local-partial-device-test-candidate":
+        errors.append("The current release must remain marked as a partially device-tested local candidate.")
+    if (item.get("realDeviceTested") is not True or item.get("deviceSmokeStatus") != "partial"
+            or item.get("deviceSmokePassed") != ["installation", "launch", "video playback", "music playback", "seeking", "Shorts playback", "background audio"]
+            or item.get("deviceChecksUnverified") != ["Google login", "SponsorBlock", "Return YouTube Dislike", "updater"]
+            or item.get("updaterIntegrated") is not True
             or item.get("updaterOperational") is not False
-            or item.get("updaterEmbeddedEndpoint") != "public-source-repository"
-            or item.get("updaterPrivateDeliveryRetargetBuilt") is not False
-            or item.get("updaterClientConfigured") is not False
+            or item.get("updaterEmbeddedEndpoint") != "private-delivery-repository"
+            or item.get("updaterPrivateDeliveryRetargetBuilt") is not True
+            or item.get("updaterClientConfigured") is not True
             or item.get("updaterDeviceTested") is not False):
-        errors.append("Website must report RC 2's embedded but non-operational updater accurately.")
+        errors.append("Website must report RC 3's private-delivery updater integration accurately without claiming it is operational.")
     history = item.get("releaseHistory")
-    if (not isinstance(history, list) or len(history) != 2
+    if (not isinstance(history, list) or len(history) != 3
             or not isinstance(history[0], dict)
-            or history[0].get("tag") != "RC 2"
-            or history[0].get("status") != "local-untested-candidate"
+            or history[0].get("tag") != "RC 3"
+            or history[0].get("status") != "local-partial-device-test-candidate"
             or history[0].get("appliedPatchCount") != 65
             or history[0].get("downloadAvailable") is not False
-            or history[0].get("realDeviceTested") is not False
+            or history[0].get("realDeviceTested") is not True
+            or history[0].get("deviceSmokeStatus") != "partial"
             or history[0].get("updaterIntegrated") is not True
             or history[0].get("updaterOperational") is not False
-            or history[1].get("tag") != "RC 1"
-            or history[1].get("appliedPatchCount") != 64
-            or history[1].get("updaterIntegrated") is not False):
-        errors.append("Release history must list RC 2 as the latest untested local candidate and preserve RC 1.")
+            or history[0].get("updaterClientConfigured") is not True
+            or history[0].get("updaterPrivateDeliveryRetargetBuilt") is not True
+            or history[1].get("tag") != "RC 2"
+            or history[1].get("appliedPatchCount") != 65
+            or history[2].get("tag") != "RC 1"
+            or history[2].get("appliedPatchCount") != 64
+            or history[2].get("updaterIntegrated") is not False):
+        errors.append("Release history must list RC 3 as a partially device-tested local candidate and preserve RC 1 and RC 2.")
     if "https://github.com/ReVanced/GmsCore" not in parser.links:
         errors.append("Website must link to official ReVanced GmsCore information.")
 
@@ -226,4 +234,3 @@ def main() -> int:
 
 if __name__ == "__main__":
     sys.exit(main())
-
