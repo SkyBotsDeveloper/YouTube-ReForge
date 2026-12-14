@@ -1,28 +1,23 @@
-# Real-device smoke checklist
+# RC3 real-device smoke test
 
-RC 2 is a signed candidate, not a device-verified release. Run this short checklist on an Android 9+ test device before treating any candidate as ready. A second manufacturer/device family is useful when available.
+RC3 is a signed local candidate. It has not been installed or tested on a physical device. Run this short check on one Android 9 / API 28+ device with an ABI listed in [BUILD_REPORT.md](BUILD_REPORT.md). This is a smoke test, not a compatibility claim.
 
-Record only device manufacturer/model, Android version/API, ABI, Google Play Services availability, candidate version, and pass/fail symptoms. Do not record Google account details, tokens, Android IDs, screenshots of account pages, or unredacted logs.
+## Before installation
 
-## App smoke test
+1. On the computer, confirm `output/youtube-reforge-rc3.apk` has SHA-256 `079ec69dea5d23d5c4ce15cef430e20449ea04a9d03c2c0579eab7a760e78445` and the existing release certificate fingerprint `812667ABD96451D0D4C635706F290F08163242E298C34AF8BD30F1E7B0152780`.
+2. Transfer that local APK directly to the test phone using a trusted cable or local transfer. Do not upload it to a public site or messaging service.
+3. Open it with Android's package installer and approve installation. Android must show package `app.youtube.reforge` and app name **YouTube ReForge**. If Android reports a signature conflict, stop; do not uninstall or replace another app to force the install.
 
-- [ ] Verify the candidate SHA-256 and signer against its release record.
-- [ ] Install through Android's normal package installer and launch ReForge.
-- [ ] Open ReVanced Settings, change one harmless preference, force-stop, relaunch, and verify it persists.
-- [ ] Play a public video; seek, change quality/speed, rotate, and test the miniplayer.
-- [ ] Test Shorts playback and opening a Short in the regular player.
-- [ ] Leave playback running, lock the device, and check background playback.
-- [ ] Check an available SponsorBlock segment and Return YouTube Dislike display.
-- [ ] If account login is needed, use only official ReVanced GmsCore where required.
+## Essential checks
 
-## Updater test (only after a configured candidate exists)
+- [ ] Install and launch; confirm ReVanced Settings opens and a harmless preference remains after force-stop and relaunch.
+- [ ] Play a public video, seek, change quality and speed, rotate once, and confirm playback continues normally.
+- [ ] Open Shorts, play one, then use the available action to open it in the regular player.
+- [ ] Start a public video, lock the screen for about one minute, unlock, and confirm expected background playback controls and audio.
+- [ ] Confirm SponsorBlock controls appear and a known segment is handled when available; confirm a Return YouTube Dislike rating appears where data is available.
+- [ ] If account access is needed, use only the official ReVanced GmsCore flow. Never provide Google credentials to ReForge or record account details.
 
-- [ ] Start Device Flow, approve with the owner account, and verify read-only access to a harmless non-APK release fixture.
-- [ ] Confirm the updater displays authenticated version/hash/certificate metadata.
-- [ ] Cancel a download and verify temporary bytes are removed.
-- [ ] Confirm tampered metadata, incorrect package/certificate/ABI, and downgrade metadata are rejected.
-- [ ] For an authorized test release, complete the download and confirm Android presents its normal installer approval.
-- [ ] Revoke App authorization and verify the updater requests authorization again.
+The updater is embedded but not operationally verified. Do not use it to install an update during this smoke test: the private delivery repository has no authorized APK release, and no live Device Flow or update installation has been verified.
 
-The GitHub App and private-delivery integration are being configured in source. RC 2 predates those changes, and the private release has no APK. No updater runtime result is claimed. Never upload a modified YouTube APK publicly.
+Record only phone manufacturer/model, Android version/API, ABI, Google Play Services present/absent, candidate version, and pass/fail symptoms. Do not capture screenshots of account pages or collect account identifiers, tokens, Android IDs, or unredacted logs. A concise result is enough: `model | API | ABI | checks passed/failed | sanitized symptom`.
 
