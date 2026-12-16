@@ -1,6 +1,6 @@
 # Build report
 
-**Updated:** 2026-12-15 (Asia/Kolkata)
+**Updated:** 2026-12-16 (Asia/Kolkata)
 
 ## Current state
 
@@ -55,3 +55,11 @@ The public site is at [YouTube ReForge](https://skybotsdeveloper.github.io/YouTu
 Android 9 / API 28 remains the verified manifest minimum only; physical device evidence is limited to one Samsung Galaxy A55 on Android 17 / API 37. ADB verified successful installation, package version, app process, and no recorded crash or ANR. The owner also confirmed SponsorBlock promotion skipping, quality/speed selection, fullscreen, Google sign-in with official GmsCore, and authenticated playback using Spoof video streams OFF and Spoof app version OFF. The RYD dislike-count issue is observed but its cause is not established. ReVanced Settings persistence, long-duration stability, live updater authentication, and update installation remain unverified. See [DEVICE_TEST_PLAN.md](DEVICE_TEST_PLAN.md).
 
 Before any release, complete the remaining RYD, settings-persistence, long-duration, and updater checks and separately authorize any transfer of the proprietary APK to the private delivery repository. Until then, the website intentionally provides no APK download.
+
+## Authorized diagnostic R1 ADB attempt — 2026-12-16
+
+The owner authorized an in-place diagnostic install on a Samsung Galaxy A55 (SM-A556E, Android 17 / API 37, arm64-v8a). Before installation, the local APK package, versionCode, SHA-256, v3 signature and persistent release-certificate identity were checked; the candidate declares minSdk 28 and contains the four verified ABIs. The diagnostic APK SHA-256 was `16d4c251f0f0148167df5bb450982d1e3741a72c950d3a579cd65a1a7b613a9e`. `adb install -r` succeeded. The app's first-install time and app ID remained unchanged.
+
+The first generic HTTPS intent resolved to Android's ResolverActivity and was not counted as an in-app video launch. A second attempt used the app's exported YouTube URL alias explicitly; ActivityManager returned `Status: ok`, resolved to the app's MainActivity, and the process remained alive. The privacy-filtered RYD collector returned zero hook, fetch, error, rate-limit, and layout events. This headless launch does not prove playback began. Zero events cannot distinguish an RYD preference gate, a hook not firing, a skipped request, or a render issue. No root cause or code fix is established; no runtime hook was changed. No raw logs, video IDs, URLs, account data, or credentials were retained or emitted.
+
+After the diagnostic run, the same-signer non-diagnostic recovery v34 APK was reverified by SHA-256 and signature and installed with `adb install -r`. Package versionCode remained `2000000034`; first-install time and app ID were preserved. The recovery app then launched successfully, remained alive, and had zero sanitized fatal-crash and ANR counts. RC3 remains byte-for-byte unchanged at SHA-256 `079ec69dea5d23d5c4ce15cef430e20449ea04a9d03c2c0579eab7a760e78445`. No APK was published or uploaded.
